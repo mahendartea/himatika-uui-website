@@ -87,6 +87,7 @@ const dateParts = (raw) => {
 const postList = computed(() =>
     props.posts.map((post) => ({
         id: post.id,
+        slug: post.slug,
         category: post.category || 'Berita',
         title: post.title,
         excerpt: stripTags(post.content),
@@ -100,6 +101,7 @@ const eventList = computed(() =>
         const raw = eventDate(item)
         return {
             id: item.id,
+            slug: item.slug,
             title: item.title,
             status: item.status || 'upcoming',
             location: item.location,

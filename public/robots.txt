@@ -1,2 +1,15 @@
 User-agent: *
-Disallow:
+Allow: /
+
+# Area internal (tidak untuk diindeks)
+Disallow: /superadmin
+Disallow: /kahim
+Disallow: /wakahim
+Disallow: /sekben
+Disallow: /kadiv
+Disallow: /anggota
+Disallow: /login
+Disallow: /force-change-password
+
+# Sitemap tersedia di /sitemap.xml
+# Daftarkan di Google Search Console / Bing Webmaster Tools.

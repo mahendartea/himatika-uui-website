@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -41,6 +42,34 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
+            'meta' => $this->meta($request),
+        ];
+    }
+
+    /**
+     * Meta SEO default. Halaman boleh menimpanya lewat prop "meta".
+     */
+    private function meta(Request $request): array
+    {
+        $route = $request->route()?->getName() ?? '';
+
+        $private = $request->routeIs('login', 'password.force.*')
+            || Str::startsWith($route, [
+                'superadmin.',
+                'kahim.',
+                'wakahim.',
+                'sekben.',
+                'kadiv.',
+                'anggota.',
+            ]);
+
+        return [
+            'title' => config('app.name', 'HIMATIKA UUI'),
+            'description' => 'Portal resmi HIMATIKA UUI — Himpunan Mahasiswa Informatika, Universitas Ubudiyah Indonesia. Berita, agenda, struktur kepengurusan, galeri kegiatan, dan kanal aspirasi mahasiswa.',
+            'image' => asset('images/og-default.jpg'),
+            'type' => 'website',
+            'url' => url()->current(),
+            'noindex' => $private,
         ];
     }
 }

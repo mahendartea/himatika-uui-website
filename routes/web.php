@@ -1,7 +1,11 @@
 <?php
 
+use App\Http\Controllers\Public\SitemapController;
 use App\Http\Controllers\Public\WelcomeController;
 use Illuminate\Support\Facades\Route;
+
+// SEO: sitemap dinamis (memakai APP_URL)
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 
 // Halaman Welcome Publik (Navbar: Home, About, Information, Member, Events, Kotak Saran, Galeri)
 Route::get('/', [WelcomeController::class, 'index'])->name('welcome');

@@ -43,7 +43,15 @@ return Application::configure(basePath: dirname(__DIR__))
                 in_array($status, [403, 404, 419, 429]) ||
                 (!app()->hasDebugModeEnabled() && in_array($status, [500, 503]))
             ) {
-                return Inertia::render('Error', ['status' => $status])
+                return Inertia::render('Error', [
+                    'status' => $status,
+                    'meta' => [
+                        'title' => 'Error '.$status.' | HIMATIKA UUI',
+                        'description' => 'Halaman tidak dapat ditampilkan.',
+                        'url' => $request->url(),
+                        'noindex' => true,
+                    ],
+                ])
                     ->toResponse($request)
                     ->setStatusCode($status);
             }

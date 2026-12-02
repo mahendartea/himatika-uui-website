@@ -11,6 +11,7 @@ use App\Models\SuggestionBox;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -54,6 +55,11 @@ class WelcomeController extends Controller
                 ->latest()
                 ->take(5)
                 ->get(),
+            'meta' => [
+                'title' => 'HIMATIKA UUI | Himpunan Mahasiswa Informatika',
+                'description' => 'Portal resmi HIMATIKA UUI, Universitas Ubudiyah Indonesia. Lihat berita, agenda kegiatan, struktur kepengurusan, galeri, dan kirim aspirasi mahasiswa.',
+                'url' => route('welcome'),
+            ],
         ]);
     }
 
@@ -63,6 +69,15 @@ class WelcomeController extends Controller
 
         return Inertia::render('Public/PostDetail', [
             'post' => $post->load('author:id,name,jabatan_detail'),
+            'meta' => [
+                'title' => $post->title.' | HIMATIKA UUI',
+                'description' => Str::limit(trim(strip_tags($post->content)), 155),
+                'type' => 'article',
+                'url' => route('public.posts.show', $post->slug),
+                'image' => $post->thumbnail
+                    ? asset('storage/'.$post->thumbnail)
+                    : asset('images/og-default.jpg'),
+            ],
         ]);
     }
 
@@ -70,6 +85,15 @@ class WelcomeController extends Controller
     {
         return Inertia::render('Public/EventDetail', [
             'event' => $event->load('division:id,name'),
+            'meta' => [
+                'title' => $event->title.' | Agenda HIMATIKA UUI',
+                'description' => Str::limit(trim(strip_tags($event->description)), 155),
+                'type' => 'article',
+                'url' => route('public.events.show', $event->slug),
+                'image' => $event->banner
+                    ? asset('storage/'.$event->banner)
+                    : asset('images/og-default.jpg'),
+            ],
         ]);
     }
 
