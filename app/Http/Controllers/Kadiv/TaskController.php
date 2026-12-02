@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Controllers\Kadiv;
+
+use App\Http\Controllers\Controller;
+use App\Models\ProgramTask;
+use App\Models\User;
+use App\Models\WorkProgram;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+class TaskController extends Controller
+{
+    public function store(Request $request, WorkProgram $workProgram): RedirectResponse
+    {
+        abort_if($workProgram->division_id !== $request->user()->division_id, 403);
+
+        $validated = $request->validate([
+            'assigned_to_user_id' => ['required', 'exists:users,id'],
+            'task_name' => ['required', 'string', 'max:200'],
+            'notes' => ['nullable', 'string'],
+            'deadline' => ['required', 'date'],
+        ]);
+
+        // Pastikan anggota yang diberi tugas berasal dari divisi yang sama
+        $assignee = User::findOrFail($validated['assigned_to_user_id']);
+        abort_if($assignee->division_id !== $request->user()->division_id, 403, 'Anggota bukan dari divisi Anda.');
+
+        ProgramTask::create([
+            'work_program_id' => $workProgram->id,
+            ...$validated,
+        ]);
+
+        return back()->with('success', "Tugas berhasil diberikan kepada {$assignee->name}.");
+    }
+
+    public function destroy(Request $request, ProgramTask $task): RedirectResponse
+    {
+        abort_if($task->workProgram->division_id !== $request->user()->division_id, 403);
+        $task->delete();
+
+        return back()->with('success', 'Tugas berhasil dihapus.');
+    }
+}
