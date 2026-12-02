@@ -13,3 +13,5 @@ Disallow: /force-change-password
 
 # Sitemap tersedia di /sitemap.xml
 # Daftarkan di Google Search Console / Bing Webmaster Tools.
+
+Sitemap: https://himatika.uui.ac.id/sitemap.xml
