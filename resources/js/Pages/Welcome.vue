@@ -30,14 +30,16 @@ const socials = [
         key: 'instagram',
         label: 'Instagram',
         handle: '@username_instagram',
-        href: 'https://www.instagram.com/miel_liyuri?gwpx=MXN4c3BmaG14bTc1Mg==',
+        href: 'https://www.instagram.com/himatikauui/',
     },
+    /*
     {
         key: 'tiktok',
         label: 'TikTok',
         handle: '@username_tiktok',
-        href: 'https://www.tiktok.com/@yulinlimiel_?is_from_webapp=1&sender_device=pc',
+        href: '',
     },
+    */
 ]
 
 const heroLetters = 'HIMATIKA'.split('')
@@ -2042,6 +2044,7 @@ button { cursor: pointer; }
     font-size: 14px;
     line-height: 1.7;
     -webkit-line-clamp: 3;
+    line-clamp: 3;
     -webkit-box-orient: vertical;
 }
 
@@ -2387,6 +2390,7 @@ button { cursor: pointer; }
     display: -webkit-box;
     overflow: hidden;
     -webkit-line-clamp: 2;
+    line-clamp: 2;  
     -webkit-box-orient: vertical;
 }
 
