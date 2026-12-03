@@ -41,7 +41,8 @@
         <meta name="twitter:description" content="{{ $seo['description'] }}">
         <meta name="twitter:image" content="{{ $seo['image'] }}">
 
-        <link rel="icon" href="/favicon.ico" sizes="any">
+        <link rel="icon" type="image/png" href="{{ asset('images/logo-himatika.png') }}">
+        <link rel="apple-touch-icon" href="{{ asset('images/logo-himatika.png') }}">
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">

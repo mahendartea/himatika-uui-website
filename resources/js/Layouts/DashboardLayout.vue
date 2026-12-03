@@ -20,6 +20,12 @@ const menus = computed(() => {
         return [
             { label: 'Dashboard Eksekutif', route: 'kahim.dashboard' },
             { label: 'Approval Proker', route: 'kahim.approvals.index' },
+            { label: 'Monitoring Pengurus', route: 'kahim.monitoring.index' },
+            { label: 'Jadwal & Ajukan Rapat', route: 'kahim.meetings.index' },
+            { label: 'CMS: Berita & Info', route: 'kahim.cms.posts.index' },
+            { label: 'CMS: Events', route: 'kahim.cms.events.index' },
+            { label: 'CMS: Galeri', route: 'kahim.cms.galleries.index' },
+            { label: 'CMS: Kotak Saran', route: 'kahim.cms.suggestions.index' },
         ];
     }
     if (role === 'wakahim') {

@@ -1,11 +1,16 @@
 <script setup>
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 
 const props = defineProps({
     suggestions: { type: Array, default: () => [] },
 });
+
+const page = usePage();
+const replyRouteName = computed(() =>
+    page.props.auth.user?.role === 'kahim' ? 'kahim.cms.suggestions.reply' : 'kadiv.cms.suggestions.reply'
+);
 
 const tabs = [
     { key: 'all', label: 'Semua' },
@@ -53,7 +58,7 @@ const sendReply = (id) => {
     delete errors[id];
 
     router.patch(
-        route('kadiv.cms.suggestions.reply', id),
+        route(replyRouteName.value, id),
         { reply: text },
         {
             preserveScroll: true,

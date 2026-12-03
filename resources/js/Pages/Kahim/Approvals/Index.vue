@@ -183,7 +183,7 @@ const isBusy = (prog, status) => form.processing && activeId.value === prog.id &
                         </div>
                     </div>
 
-                    <div class="ap-actions">
+                    <div v-if="group(prog.status) === 'pending'" class="ap-actions">
                         <input
                             v-model="notes[prog.id]"
                             type="text"
@@ -205,6 +205,10 @@ const isBusy = (prog, status) => form.processing && activeId.value === prog.id &
                             </button>
                         </div>
                     </div>
+
+                    <p v-else-if="prog.approval_note" class="ap-meta" style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #f3e3ea;">
+                        <strong>Catatan Kahim:</strong> {{ prog.approval_note }}
+                    </p>
 
                     <p v-if="errorId === prog.id && errorMessage" class="ap-error" role="alert">{{ errorMessage }}</p>
                 </article>

@@ -1,8 +1,12 @@
 <script setup>
-import { Head, useForm, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Head, useForm, usePage, router } from '@inertiajs/vue3';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 
 defineProps({ events: Array, divisions: Array });
+
+const page = usePage();
+const prefix = computed(() => (page.props.auth.user?.role === 'kahim' ? 'kahim.cms.events' : 'kadiv.cms.events'));
 
 const form = useForm({
     division_id: '',
@@ -12,18 +16,55 @@ const form = useForm({
     location: '',
     registration_link: '',
     status: 'upcoming',
+    banner: null,
 });
 
 const submit = () => {
-    form.post(route('kadiv.cms.events.store'), {
+    form.post(route(`${prefix.value}.store`), {
         preserveScroll: true,
-        onSuccess: () => form.reset('title', 'description', 'event_date', 'location', 'registration_link'),
+        onSuccess: () => form.reset('title', 'description', 'event_date', 'location', 'registration_link', 'banner'),
+    });
+};
+
+const editingEvent = ref(null);
+const editForm = useForm({
+    _method: 'PUT',
+    division_id: '',
+    title: '',
+    description: '',
+    event_date: '',
+    location: '',
+    registration_link: '',
+    status: 'upcoming',
+    banner: null,
+});
+
+const openEdit = (ev) => {
+    editingEvent.value = ev;
+    editForm.clearErrors();
+    editForm.division_id = ev.division_id ?? '';
+    editForm.title = ev.title;
+    editForm.description = ev.description;
+    editForm.event_date = ev.event_date ? String(ev.event_date).slice(0, 16) : '';
+    editForm.location = ev.location;
+    editForm.registration_link = ev.registration_link ?? '';
+    editForm.status = ev.status;
+    editForm.banner = null;
+};
+
+const submitEdit = () => {
+    if (!editingEvent.value) return;
+    editForm.post(route(`${prefix.value}.update`, editingEvent.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingEvent.value = null;
+        },
     });
 };
 
 const remove = (id) => {
     if (confirm('Hapus event ini?')) {
-        router.delete(route('kadiv.cms.events.destroy', id), { preserveScroll: true });
+        router.delete(route(`${prefix.value}.destroy`, id), { preserveScroll: true });
     }
 };
 
@@ -46,7 +87,7 @@ const label = 'mb-1.5 block text-xs font-bold text-[#321321]';
     <DashboardLayout>
         <div class="mb-8">
             <h1 class="text-2xl font-extrabold tracking-tight text-[#321321]">CMS Agenda &amp; Events</h1>
-            <p class="mt-1 text-sm text-[#7d6272]">Kelola kegiatan HIMATIKA yang tampil di halaman publik (Kominfo).</p>
+            <p class="mt-1 text-sm text-[#7d6272]">Kelola kegiatan HIMATIKA yang tampil di halaman publik.</p>
             <div class="mt-4 h-[3px] w-14 rounded-full bg-gradient-to-r from-[#790d35] to-[#e7a9c3]"></div>
         </div>
 
@@ -91,6 +132,11 @@ const label = 'mb-1.5 block text-xs font-bold text-[#321321]';
             </div>
 
             <div>
+                <label :class="label">Banner Event (Opsional, Max 3MB)</label>
+                <input @input="form.banner = $event.target.files[0]" type="file" accept="image/*" :class="field" />
+            </div>
+
+            <div>
                 <label :class="label">Deskripsi Event</label>
                 <textarea v-model="form.description" rows="3" required :class="[field, 'resize-y leading-relaxed']"></textarea>
             </div>
@@ -98,7 +144,7 @@ const label = 'mb-1.5 block text-xs font-bold text-[#321321]';
             <button
                 type="submit"
                 :disabled="form.processing"
-                class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-gradient-to-br from-[#a72c5b] to-[#790d35] px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-[#4b061e]/25 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#4b061e]/30 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-gradient-to-br from-[#a72c5b] to-[#790d35] px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-[#4b061e]/25 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#4b061e]/30 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60"
             >
                 {{ form.processing ? 'Menyimpan...' : 'Publikasikan Event' }}
             </button>
@@ -132,15 +178,84 @@ const label = 'mb-1.5 block text-xs font-bold text-[#321321]';
                     <h3 class="mt-1.5 truncate text-sm font-bold text-[#321321]">{{ ev.title }}</h3>
                 </div>
 
-                <button
-                    @click="remove(ev.id)"
-                    class="shrink-0 rounded-lg border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 transition hover:border-rose-600 hover:bg-rose-600 hover:text-white"
-                >
-                    Hapus
-                </button>
+                <div class="flex shrink-0 items-center gap-2">
+                    <button
+                        type="button"
+                        @click="openEdit(ev)"
+                        class="rounded-lg border border-[#e3bfd0] bg-[#fffafd] px-3.5 py-2 text-xs font-bold text-[#790d35] transition hover:bg-[#790d35] hover:text-white"
+                    >
+                        Edit
+                    </button>
+                    <button
+                        type="button"
+                        @click="remove(ev.id)"
+                        class="rounded-lg border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 transition hover:border-rose-600 hover:bg-rose-600 hover:text-white"
+                    >
+                        Hapus
+                    </button>
+                </div>
             </div>
 
             <p v-if="!events?.length" class="p-10 text-center text-sm text-[#7d6272]">Belum ada event yang dipublikasikan.</p>
+        </div>
+
+        <!-- Modal Edit Event -->
+        <div v-if="editingEvent" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+            <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#efd7e2] bg-white p-6 shadow-2xl">
+                <div class="mb-4 flex items-center justify-between">
+                    <h3 class="text-lg font-extrabold text-[#321321]">Edit Agenda &amp; Event</h3>
+                    <button type="button" @click="editingEvent = null" class="text-sm font-bold text-[#7d6272] hover:text-[#321321]">Tutup</button>
+                </div>
+                <form @submit.prevent="submitEdit" class="space-y-4">
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label :class="label">Nama Event</label>
+                            <input v-model="editForm.title" type="text" required :class="field" />
+                        </div>
+                        <div>
+                            <label :class="label">Waktu Pelaksanaan</label>
+                            <input v-model="editForm.event_date" type="datetime-local" required :class="field" />
+                        </div>
+                        <div>
+                            <label :class="label">Lokasi</label>
+                            <input v-model="editForm.location" type="text" required :class="field" />
+                        </div>
+                        <div>
+                            <label :class="label">Divisi Pelaksana</label>
+                            <select v-model="editForm.division_id" :class="field">
+                                <option value="">Umum / Himpunan</option>
+                                <option v-for="d in divisions" :key="d.id" :value="d.id">{{ d.name }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label :class="label">Link Pendaftaran</label>
+                            <input v-model="editForm.registration_link" type="url" :class="field" />
+                        </div>
+                        <div>
+                            <label :class="label">Status</label>
+                            <select v-model="editForm.status" :class="field">
+                                <option value="upcoming">Upcoming</option>
+                                <option value="ongoing">Ongoing</option>
+                                <option value="completed">Completed</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label :class="label">Ganti Banner (Kosongkan jika tidak diubah)</label>
+                        <input @input="editForm.banner = $event.target.files[0]" type="file" accept="image/*" :class="field" />
+                    </div>
+                    <div>
+                        <label :class="label">Deskripsi Event</label>
+                        <textarea v-model="editForm.description" rows="3" required :class="[field, 'resize-y leading-relaxed']"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="editingEvent = null" class="rounded-xl border border-[#e3bfd0] px-4 py-2 text-xs font-bold text-[#7d6272]">Batal</button>
+                        <button type="submit" :disabled="editForm.processing" class="rounded-xl bg-gradient-to-br from-[#a72c5b] to-[#790d35] px-5 py-2 text-xs font-bold text-white">
+                            {{ editForm.processing ? 'Menyimpan...' : 'Simpan Perubahan' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </DashboardLayout>
 </template>

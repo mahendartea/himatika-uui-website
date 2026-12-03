@@ -22,7 +22,7 @@ Route::middleware(['auth', 'password.changed', 'role:kadiv'])
         Route::middleware('kominfo')->prefix('cms')->name('cms.')->group(function () {
             Route::resource('posts', PostController::class)->except(['create', 'edit', 'show']);
             Route::resource('events', EventController::class)->except(['create', 'edit', 'show']);
-            Route::resource('galleries', GalleryController::class)->only(['index', 'store', 'destroy']);
+            Route::resource('galleries', GalleryController::class)->except(['create', 'edit', 'show']);
             Route::get('/suggestions', [SuggestionController::class, 'index'])->name('suggestions.index');
             Route::patch('/suggestions/{suggestion}', [SuggestionController::class, 'reply'])->name('suggestions.reply');
         });

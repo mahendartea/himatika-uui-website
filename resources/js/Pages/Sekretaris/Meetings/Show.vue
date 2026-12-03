@@ -1,9 +1,12 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 
 const props = defineProps({ meeting: Object, users: Array });
+
+const page = usePage();
+const prefix = computed(() => (page.props.auth.user?.role === 'kahim' ? 'kahim.meetings' : 'sekben.meetings'));
 
 const noteForm = useForm({
     title: props.meeting.title,
@@ -27,8 +30,8 @@ const attendanceForm = useForm({
     }),
 });
 
-const saveNotulensi = () => noteForm.put(route('sekben.meetings.update', props.meeting.id), { preserveScroll: true });
-const saveAttendances = () => attendanceForm.post(route('sekben.meetings.attendances.sync', props.meeting.id), { preserveScroll: true });
+const saveNotulensi = () => noteForm.put(route(`${prefix.value}.update`, props.meeting.id), { preserveScroll: true });
+const saveAttendances = () => attendanceForm.post(route(`${prefix.value}.attendances.sync`, props.meeting.id), { preserveScroll: true });
 
 const goBack = () => window.history.back();
 

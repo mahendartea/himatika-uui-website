@@ -41,6 +41,29 @@ class GalleryController extends Controller
         return back()->with('success', 'Foto berhasil ditambahkan ke Galeri Welcome.');
     }
 
+    public function update(Request $request, Gallery $gallery): RedirectResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'caption' => ['nullable', 'string', 'max:255'],
+            'event_date' => ['nullable', 'date'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+        ]);
+
+        if ($request->hasFile('image')) {
+            Storage::disk('public')->delete($gallery->image_path);
+            $gallery->image_path = $request->file('image')->store('galleries', 'public');
+        }
+
+        $gallery->update([
+            'title' => $validated['title'],
+            'caption' => $validated['caption'] ?? null,
+            'event_date' => $validated['event_date'] ?? null,
+        ]);
+
+        return back()->with('success', 'Data foto galeri berhasil diperbarui.');
+    }
+
     public function destroy(Gallery $gallery): RedirectResponse
     {
         Storage::disk('public')->delete($gallery->image_path);

@@ -1,13 +1,17 @@
 <script setup>
-import { Head, Link, useForm, router } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 
 defineProps({ meetings: Array });
 
+const page = usePage();
+const prefix = computed(() => (page.props.auth.user?.role === 'kahim' ? 'kahim.meetings' : 'sekben.meetings'));
+
 const form = useForm({ title: '', agenda: '', meeting_date: '', location: '' });
 
 const submit = () => {
-    form.post(route('sekben.meetings.store'), {
+    form.post(route(`${prefix.value}.store`), {
         preserveScroll: true,
         onSuccess: () => form.reset(),
     });
@@ -15,7 +19,7 @@ const submit = () => {
 
 const remove = (id) => {
     if (confirm('Hapus jadwal rapat ini?')) {
-        router.delete(route('sekben.meetings.destroy', id), { preserveScroll: true });
+        router.delete(route(`${prefix.value}.destroy`, id), { preserveScroll: true });
     }
 };
 
@@ -99,7 +103,7 @@ const label = 'mb-1.5 block text-xs font-bold text-[#321321]';
 
                 <div class="flex shrink-0 items-center gap-2">
                     <Link
-                        :href="route('sekben.meetings.show', m.id)"
+                        :href="route(`${prefix}.show`, m.id)"
                         class="inline-flex items-center rounded-lg bg-gradient-to-br from-[#a72c5b] to-[#790d35] px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-[#4b061e]/20 transition hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[.98]"
                     >
                         Absensi &amp; Notulensi
