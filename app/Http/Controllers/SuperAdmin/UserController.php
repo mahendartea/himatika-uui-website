@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Division;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -48,6 +49,8 @@ class UserController extends Controller
         $user->must_change_pass = true;
         $user->save();
 
+        ActivityLog::record('user.create', $user, "Buat akun pengurus: {$user->name} ({$user->nim}) role {$user->role}");
+
         return back()->with('success', "Akun {$user->name} (NIM: {$user->nim}) berhasil dibuat dengan password baku.");
     }
 
@@ -74,13 +77,16 @@ class UserController extends Controller
         $user->angkatan = $validated['angkatan'] ?? null;
         $user->is_public = $validated['is_public'] ?? $user->is_public;
 
-        // Jika dicentang (misal saat pergantian pengurus baru), reset otomatis ke password baku
+        $resetNote = '';
         if (! empty($validated['reset_to_default'])) {
             $user->password = Hash::make(config('app.default_reset_password'));
             $user->must_change_pass = true;
+            $resetNote = ' + reset password default';
         }
 
         $user->save();
+
+        ActivityLog::record('user.update', $user, "Perbarui akun {$user->name} ({$user->nim}){$resetNote}");
 
         return back()->with('success', "Data kepengurusan {$user->name} berhasil diperbarui.");
     }
@@ -93,6 +99,8 @@ class UserController extends Controller
         $user->save();
 
         $statusText = $user->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        ActivityLog::record('user.toggle_active', $user, "Akun {$user->name} ({$user->nim}) {$statusText}");
+
         return back()->with('success', "Akun {$user->name} berhasil {$statusText}.");
     }
 
@@ -104,6 +112,8 @@ class UserController extends Controller
         $user->must_change_pass = true;
         $user->save();
 
+        ActivityLog::record('user.reset_password', $user, "Reset password akun {$user->name} ({$user->nim})");
+
         return back()->with('success', "Password {$user->name} telah di-reset ke password baku sistem.");
     }
 
@@ -111,9 +121,11 @@ class UserController extends Controller
     {
         abort_if($user->role === 'superadmin', 403, 'Akun Super Admin tidak dapat dihapus.');
 
-        $name = $user->name;
+        $info = "{$user->name} ({$user->nim})";
         $user->delete();
 
-        return back()->with('success', "Akun {$name} berhasil dihapus permanen dari sistem.");
+        ActivityLog::record('user.delete', $user, "Hapus permanen akun {$info}");
+
+        return back()->with('success', "Akun {$info} berhasil dihapus permanen dari sistem.");
     }
 }

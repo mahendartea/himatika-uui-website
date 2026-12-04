@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Kadiv\Cms;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Post;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ class PostController extends Controller
             ? $request->file('thumbnail')->store('posts', 'public')
             : null;
 
-        Post::create([
+        $post = Post::create([
             'author_id' => $request->user()->id,
             'title' => $validated['title'],
             'slug' => Str::slug($validated['title']).'-'.Str::random(5),
@@ -43,6 +44,8 @@ class PostController extends Controller
             'thumbnail' => $path,
             'is_published' => $validated['is_published'] ?? true,
         ]);
+
+        ActivityLog::record('cms.post.create', $post, "Publikasi postingan: {$post->title}");
 
         return back()->with('success', 'Berita/informasi berhasil dipublikasikan ke halaman Welcome.');
     }
@@ -71,15 +74,20 @@ class PostController extends Controller
             'is_published' => $validated['is_published'] ?? $post->is_published,
         ]);
 
+        ActivityLog::record('cms.post.update', $post, "Perbarui postingan: {$post->title}");
+
         return back()->with('success', 'Postingan berhasil diperbarui.');
     }
 
     public function destroy(Post $post): RedirectResponse
     {
+        $title = $post->title;
         if ($post->thumbnail) {
             Storage::disk('public')->delete($post->thumbnail);
         }
         $post->delete();
+
+        ActivityLog::record('cms.post.delete', $post, "Hapus postingan: {$title}");
 
         return back()->with('success', 'Postingan berhasil dihapus.');
     }

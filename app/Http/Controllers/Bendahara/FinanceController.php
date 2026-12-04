@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Bendahara;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Finance;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,12 +31,11 @@ class FinanceController extends Controller
             'proof_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:3072'],
         ]);
 
-        // Bukti transaksi bersifat internal: simpan di disk privat, bukan public.
         $path = $request->hasFile('proof_file')
             ? $request->file('proof_file')->store('finance-proofs', 'local')
             : null;
 
-        Finance::create([
+        $finance = Finance::create([
             'recorded_by' => $request->user()->id,
             'type' => $validated['type'],
             'category' => $validated['category'],
@@ -44,6 +44,8 @@ class FinanceController extends Controller
             'description' => $validated['description'],
             'proof_file' => $path,
         ]);
+
+        ActivityLog::record('finance.create', $finance, "Catat {$finance->type} Rp{$finance->amount} ({$finance->category})");
 
         return back()->with('success', 'Transaksi keuangan berhasil dicatat.');
     }
@@ -57,10 +59,13 @@ class FinanceController extends Controller
 
     public function destroy(Finance $finance): RedirectResponse
     {
+        $desc = "{$finance->type} Rp{$finance->amount} ({$finance->category})";
         if ($finance->proof_file) {
             Storage::disk('local')->delete($finance->proof_file);
         }
         $finance->delete();
+
+        ActivityLog::record('finance.delete', $finance, "Hapus transaksi: {$desc}");
 
         return back()->with('success', 'Data transaksi berhasil dihapus.');
     }

@@ -6,7 +6,8 @@ import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 defineProps({ events: Array, divisions: Array });
 
 const page = usePage();
-const prefix = computed(() => (page.props.auth.user?.role === 'kahim' ? 'kahim.cms.events' : 'kadiv.cms.events'));
+const isKahim = computed(() => page.props.auth.user?.role === 'kahim');
+const prefix = computed(() => (isKahim.value ? 'kahim.cms.events' : 'kadiv.cms.events'));
 
 const form = useForm({
     division_id: '',
@@ -187,6 +188,7 @@ const label = 'mb-1.5 block text-xs font-bold text-[#321321]';
                         Edit
                     </button>
                     <button
+                        v-if="!isKahim"
                         type="button"
                         @click="remove(ev.id)"
                         class="rounded-lg border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 transition hover:border-rose-600 hover:bg-rose-600 hover:text-white"

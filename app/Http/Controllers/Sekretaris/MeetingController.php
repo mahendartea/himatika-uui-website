@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Sekretaris;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Meeting;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -31,10 +32,12 @@ class MeetingController extends Controller
             'location' => ['required', 'string', 'max:150'],
         ]);
 
-        Meeting::create([
+        $meeting = Meeting::create([
             ...$validated,
             'created_by' => $request->user()->id,
         ]);
+
+        ActivityLog::record('meeting.create', $meeting, "Buat jadwal rapat: {$meeting->title}");
 
         return back()->with('success', 'Jadwal rapat berhasil dibuat.');
     }
@@ -66,12 +69,18 @@ class MeetingController extends Controller
 
         $meeting->update($validated);
 
+        ActivityLog::record('meeting.update', $meeting, "Perbarui rapat & notulensi: {$meeting->title}");
+
         return back()->with('success', 'Data rapat & notulensi berhasil diperbarui.');
     }
 
     public function destroy(Meeting $meeting): RedirectResponse
     {
+        $title = $meeting->title;
         $meeting->delete();
+
+        ActivityLog::record('meeting.delete', $meeting, "Hapus rapat: {$title}");
+
         return back()->with('success', 'Rapat berhasil dihapus.');
     }
 }

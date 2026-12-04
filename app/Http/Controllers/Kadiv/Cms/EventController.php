@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Kadiv\Cms;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Division;
 use App\Models\Event;
 use Illuminate\Http\RedirectResponse;
@@ -39,11 +40,13 @@ class EventController extends Controller
             ? $request->file('banner')->store('events', 'public')
             : null;
 
-        Event::create([
+        $event = Event::create([
             ...$validated,
             'slug' => Str::slug($validated['title']).'-'.Str::random(5),
             'banner' => $path,
         ]);
+
+        ActivityLog::record('cms.event.create', $event, "Tambah event: {$event->title}");
 
         return back()->with('success', 'Event berhasil ditambahkan ke halaman Welcome.');
     }
@@ -61,7 +64,6 @@ class EventController extends Controller
             'banner' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ]);
 
-        // Jangan mass-assign UploadedFile ke kolom banner.
         unset($validated['banner']);
 
         if ($request->hasFile('banner')) {
@@ -73,15 +75,20 @@ class EventController extends Controller
 
         $event->update($validated);
 
+        ActivityLog::record('cms.event.update', $event, "Perbarui event: {$event->title}");
+
         return back()->with('success', 'Data event berhasil diperbarui.');
     }
 
     public function destroy(Event $event): RedirectResponse
     {
+        $title = $event->title;
         if ($event->banner) {
             Storage::disk('public')->delete($event->banner);
         }
         $event->delete();
+
+        ActivityLog::record('cms.event.delete', $event, "Hapus event: {$title}");
 
         return back()->with('success', 'Event berhasil dihapus.');
     }

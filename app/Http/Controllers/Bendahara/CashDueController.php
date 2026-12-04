@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Bendahara;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\CashDue;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -50,6 +51,8 @@ class CashDueController extends Controller
             );
         }
 
+        ActivityLog::record('cash_due.generate', null, "Generate tagihan kas bulan {$validated['month']}/{$validated['year']} (Rp{$validated['amount']})");
+
         return back()->with('success', 'Tagihan uang kas bulanan seluruh pengurus berhasil dibuat.');
     }
 
@@ -62,6 +65,9 @@ class CashDueController extends Controller
             'paid_at' => $isNowPaid ? now() : null,
             'verified_by' => $isNowPaid ? $request->user()->id : null,
         ]);
+
+        $statusLabel = $isNowPaid ? 'lunas' : 'belum_lunas';
+        ActivityLog::record('cash_due.toggle', $cashDue, "Ubah status kas user #{$cashDue->user_id} ({$cashDue->month}/{$cashDue->year}) menjadi {$statusLabel}");
 
         return back()->with('success', 'Status pembayaran kas berhasil diperbarui.');
     }

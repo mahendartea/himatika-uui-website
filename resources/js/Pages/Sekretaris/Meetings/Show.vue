@@ -6,7 +6,8 @@ import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 const props = defineProps({ meeting: Object, users: Array });
 
 const page = usePage();
-const prefix = computed(() => (page.props.auth.user?.role === 'kahim' ? 'kahim.meetings' : 'sekben.meetings'));
+const isKahim = computed(() => page.props.auth.user?.role === 'kahim');
+const prefix = computed(() => (isKahim.value ? 'kahim.meetings' : 'sekben.meetings'));
 
 const noteForm = useForm({
     title: props.meeting.title,
@@ -30,8 +31,15 @@ const attendanceForm = useForm({
     }),
 });
 
-const saveNotulensi = () => noteForm.put(route(`${prefix.value}.update`, props.meeting.id), { preserveScroll: true });
-const saveAttendances = () => attendanceForm.post(route(`${prefix.value}.attendances.sync`, props.meeting.id), { preserveScroll: true });
+const saveNotulensi = () => {
+    if (isKahim.value) return;
+    noteForm.put(route(`${prefix.value}.update`, props.meeting.id), { preserveScroll: true });
+};
+
+const saveAttendances = () => {
+    if (isKahim.value) return;
+    attendanceForm.post(route(`${prefix.value}.attendances.sync`, props.meeting.id), { preserveScroll: true });
+};
 
 const goBack = () => window.history.back();
 
@@ -90,10 +98,11 @@ const btn =
             <textarea
                 v-model="noteForm.notulensi"
                 rows="6"
-                placeholder="Catat poin-poin keputusan rapat di sini..."
+                :readonly="isKahim"
+                :placeholder="isKahim ? 'Notulensi belum diisi oleh Sekretaris.' : 'Catat poin-poin keputusan rapat di sini...'"
                 :class="[field, 'resize-y leading-relaxed']"
             ></textarea>
-            <button type="submit" :disabled="noteForm.processing" :class="btn">
+            <button v-if="!isKahim" type="submit" :disabled="noteForm.processing" :class="btn">
                 {{ noteForm.processing ? 'Menyimpan...' : 'Simpan Notulensi' }}
             </button>
         </form>
@@ -105,7 +114,7 @@ const btn =
         >
             <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <h2 class="text-base font-bold text-[#321321]">Daftar Presensi Pengurus</h2>
-                <button type="submit" :disabled="attendanceForm.processing" :class="btn">
+                <button v-if="!isKahim" type="submit" :disabled="attendanceForm.processing" :class="btn">
                     {{ attendanceForm.processing ? 'Menyimpan...' : 'Simpan Presensi' }}
                 </button>
             </div>
@@ -136,7 +145,8 @@ const btn =
                     <div class="flex w-full items-center gap-2 sm:w-auto">
                         <select
                             v-model="row.status"
-                            class="rounded-xl border px-3 py-2 text-xs font-bold transition focus:outline-none focus:ring-4 focus:ring-[#a72c5b]/15"
+                            :disabled="isKahim"
+                            class="rounded-xl border px-3 py-2 text-xs font-bold transition focus:outline-none focus:ring-4 focus:ring-[#a72c5b]/15 disabled:opacity-90"
                             :class="statusColor[row.status]"
                         >
                             <option value="hadir">Hadir</option>
@@ -147,6 +157,7 @@ const btn =
                         <input
                             v-model="row.note"
                             type="text"
+                            :readonly="isKahim"
                             placeholder="Keterangan..."
                             class="min-w-0 flex-1 rounded-xl border border-[#e9cbd9] bg-white px-3 py-2 text-xs text-[#321321] placeholder:text-[#b59aa9] transition focus:border-[#a72c5b] focus:outline-none focus:ring-4 focus:ring-[#a72c5b]/15 sm:w-52 sm:flex-none"
                         />

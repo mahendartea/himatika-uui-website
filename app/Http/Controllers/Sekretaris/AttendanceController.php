@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Sekretaris;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Meeting;
 use App\Models\MeetingAttendance;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AttendanceController extends Controller
 {
@@ -14,7 +16,13 @@ class AttendanceController extends Controller
     {
         $validated = $request->validate([
             'attendances' => ['required', 'array'],
-            'attendances.*.user_id' => ['required', 'exists:users,id'],
+            'attendances.*.user_id' => [
+                'required',
+                'distinct',
+                Rule::exists('users', 'id')
+                    ->where('is_active', 1)
+                    ->where('role', '!=', 'superadmin'),
+            ],
             'attendances.*.status' => ['required', 'in:hadir,izin,sakit,alfa'],
             'attendances.*.note' => ['nullable', 'string', 'max:255'],
         ]);
@@ -25,6 +33,9 @@ class AttendanceController extends Controller
                 ['status' => $row['status'], 'note' => $row['note'] ?? null]
             );
         }
+
+        $count = count($validated['attendances']);
+        ActivityLog::record('meeting.attendance.sync', $meeting, "Simpan presensi rapat '{$meeting->title}' ({$count} pengurus)");
 
         return back()->with('success', 'Rekap absensi rapat berhasil disimpan.');
     }

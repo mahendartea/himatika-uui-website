@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Kadiv\Cms;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Gallery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,13 +31,15 @@ class GalleryController extends Controller
 
         $path = $request->file('image')->store('galleries', 'public');
 
-        Gallery::create([
+        $gallery = Gallery::create([
             'uploaded_by' => $request->user()->id,
             'title' => $validated['title'],
             'caption' => $validated['caption'] ?? null,
             'event_date' => $validated['event_date'] ?? null,
             'image_path' => $path,
         ]);
+
+        ActivityLog::record('cms.gallery.create', $gallery, "Upload foto galeri: {$gallery->title}");
 
         return back()->with('success', 'Foto berhasil ditambahkan ke Galeri Welcome.');
     }
@@ -61,13 +64,18 @@ class GalleryController extends Controller
             'event_date' => $validated['event_date'] ?? null,
         ]);
 
+        ActivityLog::record('cms.gallery.update', $gallery, "Perbarui foto galeri: {$gallery->title}");
+
         return back()->with('success', 'Data foto galeri berhasil diperbarui.');
     }
 
     public function destroy(Gallery $gallery): RedirectResponse
     {
+        $title = $gallery->title;
         Storage::disk('public')->delete($gallery->image_path);
         $gallery->delete();
+
+        ActivityLog::record('cms.gallery.delete', $gallery, "Hapus foto galeri: {$title}");
 
         return back()->with('success', 'Foto galeri berhasil dihapus.');
     }

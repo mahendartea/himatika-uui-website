@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Sekretaris;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Document;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,14 +27,12 @@ class DocumentController extends Controller
             'letter_number' => ['nullable', 'string', 'max:100'],
             'type' => ['required', 'in:surat_masuk,surat_keluar,proposal,lpj,lainnya'],
             'document_date' => ['required', 'date'],
-            // Strict MIME & ukuran maksimal 5MB mencegah upload script berbahaya (.php/.exe)
             'file' => ['required', 'file', 'mimes:pdf,doc,docx', 'max:5120'],
         ]);
 
-        // Arsip surat bersifat internal: simpan di disk privat, bukan public.
         $path = $request->file('file')->store('documents', 'local');
 
-        Document::create([
+        $document = Document::create([
             'uploaded_by' => $request->user()->id,
             'title' => $validated['title'],
             'letter_number' => $validated['letter_number'] ?? null,
@@ -41,6 +40,8 @@ class DocumentController extends Controller
             'document_date' => $validated['document_date'],
             'file_path' => $path,
         ]);
+
+        ActivityLog::record('document.create', $document, "Arsipkan dokumen: {$document->title}");
 
         return back()->with('success', 'Dokumen berhasil diarsipkan.');
     }
@@ -59,8 +60,11 @@ class DocumentController extends Controller
 
     public function destroy(Document $document): RedirectResponse
     {
+        $title = $document->title;
         Storage::disk('local')->delete($document->file_path);
         $document->delete();
+
+        ActivityLog::record('document.delete', $document, "Hapus arsip dokumen: {$title}");
 
         return back()->with('success', 'Arsip dokumen berhasil dihapus.');
     }

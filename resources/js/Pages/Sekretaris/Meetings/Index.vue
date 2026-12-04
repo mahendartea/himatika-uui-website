@@ -6,7 +6,8 @@ import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 defineProps({ meetings: Array });
 
 const page = usePage();
-const prefix = computed(() => (page.props.auth.user?.role === 'kahim' ? 'kahim.meetings' : 'sekben.meetings'));
+const isKahim = computed(() => page.props.auth.user?.role === 'kahim');
+const prefix = computed(() => (isKahim.value ? 'kahim.meetings' : 'sekben.meetings'));
 
 const form = useForm({ title: '', agenda: '', meeting_date: '', location: '' });
 
@@ -35,7 +36,7 @@ const label = 'mb-1.5 block text-xs font-bold text-[#321321]';
     <DashboardLayout>
         <div class="mb-8">
             <h1 class="text-2xl font-extrabold tracking-tight text-[#321321]">Jadwal Rapat &amp; Presensi Pengurus</h1>
-            <p class="mt-1 text-sm text-[#7d6272]">Atur jadwal rapat, lalu catat absensi dan notulensinya.</p>
+            <p class="mt-1 text-sm text-[#7d6272]">Atur jadwal rapat, lalu pantau absensi dan notulensinya.</p>
             <div class="mt-4 h-[3px] w-14 rounded-full bg-gradient-to-r from-[#790d35] to-[#e7a9c3]"></div>
         </div>
 
@@ -106,9 +107,10 @@ const label = 'mb-1.5 block text-xs font-bold text-[#321321]';
                         :href="route(`${prefix}.show`, m.id)"
                         class="inline-flex items-center rounded-lg bg-gradient-to-br from-[#a72c5b] to-[#790d35] px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-[#4b061e]/20 transition hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[.98]"
                     >
-                        Absensi &amp; Notulensi
+                        {{ isKahim ? 'Lihat Rekap & Notulensi' : 'Absensi & Notulensi' }}
                     </Link>
                     <button
+                        v-if="!isKahim"
                         @click="remove(m.id)"
                         class="rounded-lg border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 transition hover:border-rose-600 hover:bg-rose-600 hover:text-white"
                     >

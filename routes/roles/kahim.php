@@ -7,7 +7,6 @@ use App\Http\Controllers\Kadiv\Cms\SuggestionController;
 use App\Http\Controllers\Kahim\ApprovalController;
 use App\Http\Controllers\Kahim\DashboardController;
 use App\Http\Controllers\Kahim\MonitoringController;
-use App\Http\Controllers\Sekretaris\AttendanceController;
 use App\Http\Controllers\Sekretaris\MeetingController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,15 +21,14 @@ Route::middleware(['auth', 'password.changed', 'role:kahim'])
         // Monitoring Kinerja Pengurus
         Route::get('/monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');
 
-        // Pengajuan & Manajemen Rapat
-        Route::resource('meetings', MeetingController::class)->except(['create', 'edit']);
-        Route::post('/meetings/{meeting}/attendances', [AttendanceController::class, 'sync'])->name('meetings.attendances.sync');
+        // Pengajuan & Lihat Rapat (Tanpa Hapus / Ubah Absensi)
+        Route::resource('meetings', MeetingController::class)->only(['index', 'store', 'show']);
 
-        // Akses CMS Publik
+        // Akses CMS Publik (Tanpa Hapus Permanen)
         Route::prefix('cms')->name('cms.')->group(function () {
-            Route::resource('posts', PostController::class)->except(['create', 'edit', 'show']);
-            Route::resource('events', EventController::class)->except(['create', 'edit', 'show']);
-            Route::resource('galleries', GalleryController::class)->except(['create', 'edit', 'show']);
+            Route::resource('posts', PostController::class)->only(['index', 'store', 'update']);
+            Route::resource('events', EventController::class)->only(['index', 'store', 'update']);
+            Route::resource('galleries', GalleryController::class)->only(['index', 'store', 'update']);
             Route::get('/suggestions', [SuggestionController::class, 'index'])->name('suggestions.index');
             Route::patch('/suggestions/{suggestion}', [SuggestionController::class, 'reply'])->name('suggestions.reply');
         });

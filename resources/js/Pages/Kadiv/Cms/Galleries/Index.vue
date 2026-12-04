@@ -6,7 +6,8 @@ import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 defineProps({ galleries: Array });
 
 const page = usePage();
-const prefix = computed(() => (page.props.auth.user?.role === 'kahim' ? 'kahim.cms.galleries' : 'kadiv.cms.galleries'));
+const isKahim = computed(() => page.props.auth.user?.role === 'kahim');
+const prefix = computed(() => (isKahim.value ? 'kahim.cms.galleries' : 'kadiv.cms.galleries'));
 
 const form = useForm({
     title: '',
@@ -155,6 +156,7 @@ const fileField =
                             Edit
                         </button>
                         <button
+                            v-if="!isKahim"
                             type="button"
                             @click="remove(g.id)"
                             class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-600 transition hover:border-rose-600 hover:bg-rose-600 hover:text-white"
