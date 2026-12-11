@@ -1,5 +1,21 @@
 # Portal Web & Sistem Manajemen Organisasi HIMATIKA UUI
 
+> **Catatan Deployment & Update Terbaru (Wajib Dijalankan di Server Sebelum Audit):**
+> Setelah menarik pembaruan terbaru dari repository (`git pull origin main`), jalankan perintah berikut secara berurutan di terminal server produksi agar fitur **Delegasi Tugas Kahim**, **Upload Foto Profil**, dan **Perbaikan Transisi Sesi/Role** berjalan tanpa error:
+> ```bash
+> php artisan migrate --force
+> php artisan storage:link
+> npm install && npm run build
+> php artisan optimize:clear
+> ```
+> **Rangkuman Perubahan yang Membutuhkan Setup Server:**
+> 1. **Database Migration (`2026_12_12_000001_add_ad_hoc_fields_to_program_tasks_table`)**: Menambahkan kolom `assigned_by_user_id` dan `category_label` pada tabel `program_tasks` (wajib dijalankan via `php artisan migrate --force`).
+> 2. **Storage Symlink (`public/storage`)**: Digunakan untuk menyimpan dan menampilkan file upload foto profil pengurus pada direktori `storage/app/public/avatars` (pastikan `APP_URL` di `.env` sesuai dengan domain produksi).
+> 3. **Build Aset Frontend (`npm run build`)**: Mengompilasi halaman baru `Kahim/Tasks/Index.vue` dan pembaruan komponen Inertia/Vue ke dalam `public/build/manifest.json`.
+> 4. **Clear Cache (`php artisan optimize:clear`)**: Memuat ulang daftar route baru (`kahim.tasks.*`, `kadiv.tasks.update-status`, `profile.photo.*`) serta konfigurasi `config/ziggy.php`.
+
+---
+
 Sistem informasi manajemen organisasi dan portal publik resmi Himpunan Mahasiswa Informatika (**HIMATIKA**) Universitas Ubudiyah Indonesia. Dibangun menggunakan **Laravel 13**, **Vue 3**, **Inertia.js**, dan **Tailwind CSS** dengan arsitektur kontrol akses multi-role (RBAC), optimasi frontend modern, serta proteksi keamanan berlapis.
 
 ---
@@ -41,6 +57,8 @@ Sistem informasi manajemen organisasi dan portal publik resmi Himpunan Mahasiswa
 ### 2. Sistem Manajemen Internal & UX
 - **Manajemen Kepengurusan & Pergantian Periode:** Pengelolaan akun pengurus berbasis NIM oleh Super Admin.
 - **Alur Program Kerja & Approval:** Pengajuan proker oleh Kepala Divisi, persetujuan/revisi oleh Kahim atau Wakahim, hingga pelacakan persentase progres pelaksanaan.
+- **Delegasi Tugas Lintas Divisi & Non-Proker:** Penugasan langsung dari Kahim kepada Kadiv maupun Anggota di luar program kerja beserta pemantauan status pengerjaan.
+- **Manajemen Foto Profil Pengurus:** Unggah, pratinjau, dan hapus foto profil akun pengurus pada seluruh role.
 - **Kesekretariatan & Kebendaharaan Terpadu (Sekben):** Penjadwalan rapat, presensi pengurus, pencatatan notulensi, arsip surat masuk/keluar, buku kas umum, dan tagihan iuran kas bulanan pengurus.
 - **Manajemen Konten Publik (CMS):** Pengelolaan berita, event, galeri, dan tanggapan kotak saran khusus oleh Divisi Kominfo.
 - **Notifikasi Real-time & Halaman Error Kustom:** Dilengkapi komponen pop-up notifikasi (`ToastNotification.vue`) untuk setiap aksi CRUD serta halaman error terpadu (`Error.vue`) untuk status `403`, `404`, `419`, `429`, `500`, dan `503`.
@@ -54,11 +72,11 @@ Sistem memisahkan hak akses ke dalam **6 role terisolasi**:
 | Role | Dashboard Prefix | Tanggung Jawab & Hak Akses |
 | :--- | :--- | :--- |
 | **Super Admin** | `/superadmin` | Mengelola master divisi dan seluruh akun pengurus (tambah akun, edit data/pergantian periode, reset password baku, aktif/nonaktifkan akun, serta hapus permanen). |
-| **Kahim** | `/kahim` | Memantau ringkasan eksekutif organisasi dan memberikan keputusan persetujuan (**ACC / Revisi / Tolak**) terhadap program kerja divisi. |
+| **Kahim** | `/kahim` | Memantau ringkasan eksekutif organisasi, memberikan keputusan persetujuan (**ACC / Revisi / Tolak**) terhadap program kerja divisi, serta mendelegasikan tugas langsung ke Kadiv/Anggota. |
 | **Wakahim** | `/wakahim` | Backup persetujuan program kerja dan memantau rekap evaluasi keaktifan pengurus (jumlah kehadiran rapat dan penyelesaian tugas). |
 | **Sekben** | `/sekben` | Gabungan peran **Sekretaris & Bendahara**: mengelola jadwal & absensi rapat, notulensi, arsip dokumen (PDF/DOCX), pemasukan/pengeluaran kas, serta tagihan iuran kas bulanan pengurus. |
-| **Kadiv** | `/kadiv` | Mengajukan program kerja divisi dan memperbarui progresnya. Khusus **Kadiv Kominfo** otomatis mendapatkan akses penuh ke modul **CMS Publik** (Berita, Events, Galeri, Kotak Saran). |
-| **Anggota** | `/anggota` | Memperbarui status tugas program kerja divisi (`todo`, `in_progress`, `done`), memantau tagihan kas pribadi, dan melihat riwayat kehadiran rapat. |
+| **Kadiv** | `/kadiv` | Mengajukan program kerja divisi, memperbarui progres & status penugasan, serta khusus **Kadiv Kominfo** otomatis mendapatkan akses penuh ke modul **CMS Publik** (Berita, Events, Galeri, Kotak Saran). |
+| **Anggota** | `/anggota` | Memperbarui status tugas program kerja divisi maupun penugasan Kahim (`todo`, `in_progress`, `done`), memantau tagihan kas pribadi, dan melihat riwayat kehadiran rapat. |
 
 ---
 
@@ -72,32 +90,35 @@ Himatika-UUI-Website/
 │   │   │   ├── Anggota/        # Dashboard & update status tugas anggota
 │   │   │   ├── Auth/           # Login NIM & ForceChangePasswordController
 │   │   │   ├── Bendahara/      # FinanceController & CashDueController (dipakai Sekben)
-│   │   │   ├── Kadiv/          # WorkProgramController & subfolder Cms/ (khusus Kominfo)
-│   │   │   ├── Kahim/          # Dashboard & ApprovalController
+│   │   │   ├── Kadiv/          # WorkProgramController, TaskController & subfolder Cms/ (khusus Kominfo)
+│   │   │   ├── Kahim/          # Dashboard, ApprovalController & TaskController (delegasi tugas)
 │   │   │   ├── Public/         # WelcomeController (halaman depan & kotak saran)
 │   │   │   ├── Sekben/         # Dashboard gabungan Sekretaris & Bendahara
 │   │   │   ├── Sekretaris/     # Meeting, Attendance, DocumentController (dipakai Sekben)
 │   │   │   ├── SuperAdmin/     # UserController & DivisionController
-│   │   │   └── Wakahim/        # Backup Approval & EvaluationController
+│   │   │   ├── Wakahim/        # Backup Approval & EvaluationController
+│   │   │   └── ProfilePhotoController.php
 │   │   └── Middleware/
 │   │       ├── EnsurePasswordChanged.php
 │   │       ├── HandleInertiaRequests.php
 │   │       ├── KominfoMiddleware.php
 │   │       ├── RoleMiddleware.php
 │   │       └── SecurityHeadersMiddleware.php
-│   └── Models/                 # User, Division, WorkProgram, Meeting, Finance, dll.
+│   └── Models/                 # User, Division, WorkProgram, ProgramTask, Meeting, Finance, dll.
 ├── bootstrap/
 │   └── app.php                 # Registrasi middleware alias & handler halaman Error Inertia
+├── config/
+│   └── ziggy.php               # Isolasi grup route Ziggy per-role
 ├── database/
 │   ├── migrations/             # Skema tabel relasional MySQL
 │   └── seeders/                # Seeder 5 master divisi & akun Super Admin awal
 ├── resources/js/
-│   ├── Components/             # ToastNotification.vue & komponen UI reusable
+│   ├── Components/             # ToastNotification.vue, ProfilePhotoModal.vue & komponen UI reusable
 │   ├── Layouts/                # DashboardLayout.vue (sidebar dinamis per-role) & GuestLayout.vue
 │   └── Pages/                  # Komponen halaman Vue 3 per-role, Welcome.vue & Error.vue
 └── routes/
     ├── auth.php                # Route login, logout, dan force-change-password
-    ├── web.php                 # Route publik & pemanggil file route per-role
+    ├── web.php                 # Route publik, foto profil & pemanggil file route per-role
     └── roles/                  # Pemisahan file route (superadmin, kahim, wakahim, sekben, kadiv, anggota)
 ```
 
@@ -106,8 +127,8 @@ Himatika-UUI-Website/
 ## Ringkasan Skema Database
 
 - **`divisions`**: Master divisi HIMATIKA (`BPH`, `Kominfo`, `Ristek`, `PSDM`, `Humas`).
-- **`users`**: Data pengurus & anggota berbasis `nim`, `role`, `division_id`, status `is_active`, `is_public`, dan flag `must_change_pass`.
-- **`work_programs` & `program_tasks`**: Pengajuan program kerja divisi, status approval, dan pembagian tugas anggota (`user_id`).
+- **`users`**: Data pengurus & anggota berbasis `nim`, `role`, `division_id`, `avatar`, status `is_active`, `is_public`, dan flag `must_change_pass`.
+- **`work_programs` & `program_tasks`**: Pengajuan program kerja divisi, status approval, pembagian tugas anggota, serta penugasan ad-hoc langsung dari Kahim.
 - **`meetings` & `attendances`**: Jadwal rapat, notulensi, dan status presensi pengurus (`hadir`, `izin`, `sakit`, `alfa`).
 - **`documents`**: Arsip surat masuk/keluar, proposal, dan LPJ.
 - **`finances` & `cash_dues`**: Pencatatan arus kas organisasi dan status pembayaran iuran kas bulanan pengurus.
@@ -138,10 +159,10 @@ Pastikan lingkungan lokal (Laragon / XAMPP / Valet) sudah terpasang:
 
 ## Panduan Instalasi Lokal
 
-1. **Clone repository dan masuk ke branch `HIMATIKA_FINAL`:**
+1. **Clone repository:**
    ```bash
-   git clone -b HIMATIKA_FINAL [https://github.com/djaroephon/Himatika-UUI-Website.git](https://github.com/djaroephon/Himatika-UUI-Website.git)
-   cd Himatika-UUI-Website
+   git clone https://github.com/mahendartea/himatika-uui-website.git
+   cd himatika-uui-website
    ```
 
 2. **Install dependency backend (PHP) dan frontend (Node.js):**
@@ -182,7 +203,7 @@ Pastikan lingkungan lokal (Laragon / XAMPP / Valet) sudah terpasang:
    npm run build
    php artisan serve
    ```
-   Buka browser dan akses **`http://127.0.0.1:8000`**.
+   Buka browser dan akses **`[http://127.0.0.1:8000](http://127.0.0.1:8000)`**.
 
 ---
 
@@ -199,20 +220,21 @@ Hasil `php artisan migrate --seed` otomatis membuat 5 master divisi dan 1 akun S
 2. Seluruh akun baru otomatis menggunakan password awal dari konfigurasi `DEFAULT_RESET_PASSWORD` dan akan diminta membuat password pribadi saat login pertama kali.
 3. Untuk menyinkronkan pembaruan dari repository di kemudian hari:
    ```bash
-   git pull origin HIMATIKA_FINAL
+   git pull origin main
    composer install
    npm install
-   php artisan migrate
+   php artisan migrate --force
    npm run build
+   php artisan optimize:clear
    ```
 
 ---
 
 ## Troubleshooting
 
-- **Gambar Galeri atau File Arsip Surat tidak terbuka (404):**
-  Jalankan ulang `php artisan storage:link` dari root folder proyek.
+- **Gambar Galeri, Foto Profil, atau File Arsip Surat tidak terbuka (404):**
+  Jalankan ulang `php artisan storage:link` dari root folder proyek dan pastikan `APP_URL` di `.env` sesuai dengan alamat domain/port aktif.
 - **Error `Vite manifest not found`:**
-  Pastikan Anda sudah menjalankan `npm run build` sebelum mengakses aplikasi melalui `php artisan serve`.
-- **Perubahan `.env` tidak terbaca:**
-  Jalankan `php artisan config:clear` agar cache konfigurasi diperbarui.
+  Pastikan Anda sudah menjalankan `npm run build` sebelum mengakses aplikasi.
+- **Perubahan `.env` atau route baru tidak terbaca:**
+  Jalankan `php artisan optimize:clear` agar cache konfigurasi dan route diperbarui.
