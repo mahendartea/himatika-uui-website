@@ -23,13 +23,17 @@ const openDeleteModal = (id) => {
 
 const executeDelete = () => {
     if (itemToDelete.value) {
-        router.delete(route('admin.news.destroy', itemToDelete.value), {
-            preserveScroll: true,
-            onSuccess: () => {
-                isDeleteModalOpen.value = false;
-                itemToDelete.value = null;
+        router.post(
+            route('admin.news.destroy', itemToDelete.value),
+            { _method: 'delete' },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    isDeleteModalOpen.value = false;
+                    itemToDelete.value = null;
+                }
             }
-        });
+        );
     }
 };
 </script>

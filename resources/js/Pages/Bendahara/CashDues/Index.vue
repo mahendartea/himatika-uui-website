@@ -12,7 +12,7 @@ const genForm = useForm({
 });
 
 const generate = () => genForm.post(route('sekben.cash-dues.generate'), { preserveScroll: true });
-const toggle = (id) => router.patch(route('sekben.cash-dues.toggle', id), {}, { preserveScroll: true });
+const toggle = (id) => router.post(route('sekben.cash-dues.toggle', id), { _method: 'patch' }, { preserveScroll: true });
 
 const lunasCount = computed(() => (props.dues ?? []).filter((d) => d.status === 'lunas').length);
 const totalCount = computed(() => props.dues?.length ?? 0);

@@ -1,6 +1,6 @@
 <script setup>
-import { computed, getCurrentInstance, onMounted, onUnmounted, reactive, watch } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { computed, getCurrentInstance, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 
 const props = defineProps({
@@ -12,6 +12,14 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    taskStats: {
+        type: Object,
+        default: () => ({ total: 0, done: 0 }),
+    },
+    incomingTasks: {
+        type: Array,
+        default: () => [],
+    },
     cmsStats: {
         type: Object,
         default: null,
@@ -20,7 +28,6 @@ const props = defineProps({
 
 const page = usePage();
 
-// pilih nama route yang benar-benar ada; kalau tidak ada, tidak error
 const safeRoute = (...names) => {
     for (const name of names) {
         try {
@@ -38,7 +45,6 @@ const cmsUrl = {
 };
 const instance = getCurrentInstance();
 
-// pakai helper global kalau ada, kalau tidak ada tetap aman (halaman tidak blank)
 const fmtDate = (value) => {
     const globalFn = instance?.appContext.config.globalProperties.$formatTanggal;
     if (typeof globalFn === 'function') {
@@ -52,11 +58,62 @@ const fmtDate = (value) => {
 };
 const user = computed(() => page.props?.auth?.user ?? null);
 
-const approvedCount = computed(() => props.programs.filter((p) => p.status === 'approved').length);
+const updatingTaskId = ref(null);
+const updateIncomingTask = (taskId, status) => {
+    updatingTaskId.value = taskId;
+    router.post(
+        route('kadiv.tasks.update-status', taskId),
+        { _method: 'patch', status },
+        {
+            preserveScroll: true,
+            onFinish: () => (updatingTaskId.value = null),
+        }
+    );
+};
+
+const divisionProfiles = {
+    kominfo: {
+        tag: 'Media & Publikasi',
+        focus: 'Kelola publikasi berita, dokumentasi galeri kegiatan, agenda portal publik, serta respons kotak aspirasi mahasiswa.',
+    },
+    ristek: {
+        tag: 'Riset & Teknologi',
+        focus: 'Koordinasikan pelatihan teknis, workshop pemrograman/jaringan, kajian teknologi, dan delegasi proyek riset anggota.',
+    },
+    psdm: {
+        tag: 'Pengembangan SDM',
+        focus: 'Pantau kaderisasi pengurus, pelatihan kepemimpinan, evaluasi keaktifan anggota, dan distribusi tugas pembinaan.',
+    },
+    humas: {
+        tag: 'Hubungan Masyarakat',
+        focus: 'Atur kemitraan eksternal, komunikasi antar-himpunan/kampus, publikasi undangan resmi, dan koordinasi delegasi acara.',
+    },
+    'minat-dan-bakat-minbak': {
+        tag: 'Minat & Bakat',
+        focus: 'Kelola turnamen olahraga, e-sport, seni, serta penjaringan delegasi kompetisi mahasiswa Informatika.',
+    },
+};
+
+const activeDivisionProfile = computed(() => {
+    const slug = (user.value?.division?.slug || '').toLowerCase();
+    if (divisionProfiles[slug]) return divisionProfiles[slug];
+    if (slug.includes('kominfo')) return divisionProfiles.kominfo;
+    if (slug.includes('ristek')) return divisionProfiles.ristek;
+    if (slug.includes('psdm')) return divisionProfiles.psdm;
+    if (slug.includes('humas')) return divisionProfiles.humas;
+    if (slug.includes('minbak') || slug.includes('minat')) return divisionProfiles['minat-dan-bakat-minbak'];
+    return {
+        tag: 'Operasional Divisi',
+        focus: 'Kelola pengajuan program kerja, pantau progres pelaksanaan, dan delegasikan tugas ke anggota divisi.',
+    };
+});
+
+const approvedCount = computed(() => props.programs.filter((p) => p.status === 'approved' || p.status === 'completed').length);
 const pendingCount = computed(() => props.programs.filter((p) => p.status === 'pending').length);
 
 const statusMeta = {
     approved: { label: 'Disetujui', cls: 'is-approved' },
+    completed: { label: 'Selesai', cls: 'is-approved' },
     pending: { label: 'Menunggu', cls: 'is-pending' },
     revision: { label: 'Revisi', cls: 'is-revision' },
     rejected: { label: 'Ditolak', cls: 'is-rejected' },
@@ -70,7 +127,7 @@ const initial = (name) => (name ? String(name).trim().charAt(0).toUpperCase() : 
 
 // ---------- angka naik pelan saat halaman dibuka ----------
 
-const shown = reactive({ total: 0, members: 0, approved: 0 });
+const shown = reactive({ total: 0, members: 0, approved: 0, tasksDone: 0 });
 let frame = null;
 
 const play = () => {
@@ -78,6 +135,7 @@ const play = () => {
         total: props.programs.length,
         members: props.members.length,
         approved: approvedCount.value,
+        tasksDone: props.taskStats?.done ?? 0,
     };
 
     if (frame) window.cancelAnimationFrame(frame);
@@ -106,7 +164,7 @@ const play = () => {
 };
 
 onMounted(play);
-watch(() => [props.programs, props.members], play, { deep: true });
+watch(() => [props.programs, props.members, props.taskStats], play, { deep: true });
 onUnmounted(() => {
     if (frame) window.cancelAnimationFrame(frame);
 });
@@ -129,13 +187,13 @@ onUnmounted(() => {
                 </svg>
 
                 <div class="kd-banner-text">
-                    <span class="kd-eyebrow">Kepala Divisi</span>
+                    <span class="kd-eyebrow">Kepala Divisi • {{ activeDivisionProfile.tag }}</span>
                     <h1>Dashboard Divisi {{ user?.division?.name || '' }}</h1>
-                    <p>Kelola pengajuan program kerja, progres pelaksanaan, dan anggota divisi Anda.</p>
+                    <p>{{ activeDivisionProfile.focus }}</p>
                 </div>
 
                 <Link :href="programsUrl" class="kd-cta">
-                    + Kelola Program Kerja
+                    + Proker &amp; Bagi Tugas
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M5 12h14M13 6l6 6-6 6" />
                     </svg>
@@ -143,10 +201,10 @@ onUnmounted(() => {
             </section>
 
             <!-- Statistik divisi -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="kd-stat kd-in" style="--i: 1">
                     <div class="kd-stat-top">
-                        <p>Total Proker Divisi</p>
+                        <p>Total Proker</p>
                         <span class="kd-icon kd-icon-wine">
                             <svg viewBox="0 0 24 24" aria-hidden="true">
                                 <rect x="5" y="4" width="14" height="17" rx="3" />
@@ -185,10 +243,24 @@ onUnmounted(() => {
                     <strong class="kd-num">{{ shown.approved }}</strong>
                     <small>Siap / sedang berjalan</small>
                 </div>
+
+                <div class="kd-stat kd-in" style="--i: 4">
+                    <div class="kd-stat-top">
+                        <p>Tugas Anggota</p>
+                        <span class="kd-icon kd-icon-green">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="4" y="4" width="16" height="16" rx="3" />
+                                <path d="m9 12 2 2 4-4" />
+                            </svg>
+                        </span>
+                    </div>
+                    <strong class="kd-num">{{ shown.tasksDone }}<span class="kd-subnum"> / {{ taskStats?.total ?? 0 }}</span></strong>
+                    <small>Tugas selesai dikerjakan anggota</small>
+                </div>
             </div>
 
             <!-- Panel pintasan CMS khusus Kadiv Kominfo -->
-            <section v-if="cmsStats" class="kd-cms kd-in" style="--i: 4">
+            <section v-if="cmsStats" class="kd-cms kd-in" style="--i: 5">
                 <div class="kd-cms-head">
                     <span class="kd-cms-badge">Hak akses khusus Kominfo</span>
                     <h2>Manajemen Konten Portal Publik (CMS)</h2>
@@ -214,9 +286,48 @@ onUnmounted(() => {
                 </div>
             </section>
 
+            <!-- Tugas Langsung dari Pimpinan (jika ada) -->
+            <section v-if="incomingTasks.length" class="kd-card kd-in" style="--i: 5">
+                <div class="kd-card-head">
+                    <h2>Tugas Langsung dari Kahim / Pimpinan</h2>
+                </div>
+                <div class="space-y-3">
+                    <article v-for="t in incomingTasks" :key="t.id" class="kd-item flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                        <div class="min-w-0">
+                            <span class="inline-block rounded-full bg-[#f9e8ef] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#790d35]">
+                                {{ t.category_label || 'Instruksi Kahim' }}
+                            </span>
+                            <h3 class="mt-1">{{ t.task_name }}</h3>
+                            <p class="kd-meta !mb-0">
+                                Dari: {{ t.assigner?.name || 'Kahim' }} • Deadline: {{ fmtDate(t.deadline) }}
+                            </p>
+                            <p v-if="t.notes" class="mt-1 text-xs text-[#5d4453]">{{ t.notes }}</p>
+                        </div>
+
+                        <div class="flex shrink-0 gap-1.5">
+                            <button
+                                v-for="st in [
+                                    { v: 'todo', l: 'Belum' },
+                                    { v: 'in_progress', l: 'Berjalan' },
+                                    { v: 'done', l: 'Selesai' },
+                                ]"
+                                :key="st.v"
+                                type="button"
+                                :disabled="updatingTaskId === t.id"
+                                @click="t.status !== st.v && updateIncomingTask(t.id, st.v)"
+                                class="rounded-lg px-3 py-1.5 text-xs font-bold transition"
+                                :class="t.status === st.v ? 'bg-[#790d35] text-white' : 'border border-[#efdae4] bg-white text-[#7d6272] hover:text-[#790d35]'"
+                            >
+                                {{ st.l }}
+                            </button>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
             <!-- Daftar proker dan anggota -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <section class="kd-card lg:col-span-2 kd-in" style="--i: 5">
+                <section class="kd-card lg:col-span-2 kd-in" style="--i: 6">
                     <div class="kd-card-head">
                         <h2>Daftar Program Kerja Divisi</h2>
                     </div>
@@ -229,7 +340,7 @@ onUnmounted(() => {
                             </div>
 
                             <p class="kd-meta">
-                                Target Pelaksanaan: {{ fmtDate(p.target_date) }} • Progres: {{ progressOf(p) }}%
+                                Target: {{ fmtDate(p.target_date) }} • Progres: {{ progressOf(p) }}% • Tugas: {{ p.done_tasks ?? 0 }}/{{ p.total_tasks ?? 0 }} selesai
                             </p>
 
                             <div class="kd-bar" role="progressbar" :aria-valuenow="progressOf(p)" aria-valuemin="0" aria-valuemax="100">
@@ -243,7 +354,7 @@ onUnmounted(() => {
                     </div>
                 </section>
 
-                <section class="kd-card kd-in" style="--i: 6">
+                <section class="kd-card kd-in" style="--i: 7">
                     <div class="kd-card-head">
                         <h2>Anggota Divisi</h2>
                     </div>
@@ -251,9 +362,10 @@ onUnmounted(() => {
                     <div class="space-y-3">
                         <article v-for="m in members" :key="m.id" class="kd-member">
                             <span class="kd-avatar" aria-hidden="true">{{ initial(m.name) }}</span>
-                            <div class="min-w-0">
+                            <div class="min-w-0 flex-1">
                                 <h3>{{ m.name }}</h3>
                                 <p>{{ m.nim }} • <b>{{ m.jabatan_detail || m.role }}</b></p>
+                                <p class="kd-member-task">Tugas: {{ m.done_tasks ?? 0 }}/{{ m.total_tasks ?? 0 }} selesai</p>
                             </div>
                         </article>
 
@@ -279,28 +391,21 @@ onUnmounted(() => {
     --ink: #321321;
     --muted: #7d6272;
     --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-    padding: 20px;
     color: var(--ink);
-    background:
-        radial-gradient(60% 40% at 100% 0%, rgba(167, 44, 91, 0.16), transparent 70%),
-        radial-gradient(50% 35% at 0% 100%, rgba(106, 10, 44, 0.12), transparent 70%),
-        linear-gradient(180deg, #f9e8ef, #fdf3f7 45%, #f6dde8);
-    border: 1px solid var(--line);
-    border-radius: 28px;
 }
 
 .kd-in {
     animation: kdUp 0.7s var(--ease) both;
-    animation-delay: calc(var(--i, 0) * 70ms);
+    animation-delay: calc(var(--i, 0) * 60ms);
 }
 
-/* ---------- banner ---------- */
+/* banner */
 .kd-banner {
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    padding: 28px;
+    gap: 18px;
+    padding: 26px;
     overflow: hidden;
     color: #fff;
     background: linear-gradient(120deg, var(--wine-950), var(--wine-700) 70%, var(--wine-500));
@@ -308,29 +413,19 @@ onUnmounted(() => {
     box-shadow: 0 24px 50px -28px rgba(75, 6, 30, 0.7);
 }
 
-.kd-banner::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.09) 50%, transparent 62%);
-    transform: translateX(-100%);
-    animation: kdSheen 9s ease-in-out 2s infinite;
-    pointer-events: none;
-}
-
 .kd-banner-deco {
     position: absolute;
     top: -40px;
     right: -30px;
-    width: 230px;
-    color: rgba(255, 255, 255, 0.14);
+    width: 220px;
+    color: rgba(255, 255, 255, 0.13);
     pointer-events: none;
 }
 
 .kd-banner-text {
     position: relative;
     z-index: 1;
-    max-width: 62ch;
+    max-width: 58ch;
 }
 
 .kd-eyebrow {
@@ -349,44 +444,38 @@ onUnmounted(() => {
 
 .kd-banner h1 {
     margin: 0;
-    font-size: clamp(1.3rem, 2.6vw, 1.85rem);
+    font-size: clamp(1.25rem, 2.6vw, 1.75rem);
     font-weight: 800;
     line-height: 1.25;
-    letter-spacing: -0.01em;
 }
 
 .kd-banner p {
     margin: 8px 0 0;
-    font-size: 0.9rem;
-    line-height: 1.65;
+    font-size: 0.88rem;
+    line-height: 1.6;
     color: rgba(255, 255, 255, 0.78);
 }
 
 .kd-cta {
     position: relative;
     z-index: 1;
+    align-self: flex-start;
     display: inline-flex;
     align-items: center;
-    align-self: flex-start;
-    gap: 10px;
-    padding: 12px 18px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--wine-900);
+    gap: 8px;
+    padding: 12px 20px;
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: var(--wine-800);
     text-decoration: none;
     background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.5);
-    transition: transform 0.3s var(--ease), box-shadow 0.3s;
+    border-radius: 14px;
+    box-shadow: 0 14px 26px -14px rgba(0, 0, 0, 0.6);
+    transition: transform 0.25s var(--ease), box-shadow 0.25s;
 }
 
 .kd-cta:hover {
     transform: translateY(-2px);
-    box-shadow: 0 20px 32px -14px rgba(0, 0, 0, 0.55);
-}
-
-.kd-cta:active {
-    transform: translateY(0) scale(0.98);
 }
 
 .kd-cta svg {
@@ -394,41 +483,17 @@ onUnmounted(() => {
     height: 16px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 2.2;
+    stroke-width: 2.3;
     stroke-linecap: round;
     stroke-linejoin: round;
-    transition: transform 0.3s var(--ease);
 }
 
-.kd-cta:hover svg {
-    transform: translateX(4px);
-}
-
-/* ---------- statistik ---------- */
+/* stats */
 .kd-stat {
-    display: flex;
-    flex-direction: column;
-    position: relative;
     padding: 20px;
-    overflow: hidden;
-    background: linear-gradient(160deg, #fff, var(--pink-100));
-    border: 1px solid #e8c9d8;
-    border-radius: 18px;
-    transition: transform 0.35s var(--ease), box-shadow 0.35s, border-color 0.35s;
-}
-
-.kd-stat::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 4px;
-    background: linear-gradient(90deg, var(--wine-900), var(--wine-500));
-}
-
-.kd-stat:hover {
-    transform: translateY(-4px);
-    border-color: #e3bfd0;
-    box-shadow: 0 20px 40px -22px rgba(75, 6, 30, 0.35);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 20px;
 }
 
 .kd-stat-top {
@@ -440,41 +505,22 @@ onUnmounted(() => {
 
 .kd-stat-top p {
     margin: 0;
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-}
-
-.kd-num {
-    margin-top: 12px;
-    font-size: 2.1rem;
-    font-weight: 800;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-    color: var(--wine-800);
-    font-variant-numeric: tabular-nums;
-}
-
-.kd-stat small {
-    margin-top: 6px;
     font-size: 0.78rem;
+    font-weight: 700;
     color: var(--muted);
 }
 
 .kd-icon {
     display: grid;
     place-items: center;
-    flex-shrink: 0;
-    width: 36px;
-    height: 36px;
-    border-radius: 11px;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
 }
 
 .kd-icon svg {
-    width: 18px;
-    height: 18px;
+    width: 19px;
+    height: 19px;
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -482,98 +528,112 @@ onUnmounted(() => {
     stroke-linejoin: round;
 }
 
-.kd-icon-wine { color: var(--wine-700); background: var(--pink-100); }
-.kd-icon-green { color: #047857; background: #d1fae5; }
-
-/* ---------- panel CMS ---------- */
-.kd-cms {
-    padding: 24px;
-    color: #fff;
-    background: linear-gradient(145deg, var(--wine-950), var(--wine-800));
-    border-radius: 22px;
-    box-shadow: 0 24px 50px -28px rgba(75, 6, 30, 0.7);
+.kd-icon-wine {
+    color: var(--wine-700);
+    background: var(--pink-100);
 }
 
-.kd-cms-head {
-    margin-bottom: 18px;
+.kd-icon-green {
+    color: #065f46;
+    background: #d1fae5;
 }
 
-.kd-cms-badge {
-    display: inline-block;
-    padding: 4px 12px;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--pink-200);
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 999px;
-}
-
-.kd-cms h2 {
-    margin: 10px 0 0;
-    font-size: 1.1rem;
-    font-weight: 800;
-}
-
-.kd-tile {
+.kd-num {
     display: block;
-    padding: 16px;
-    color: #fff;
-    text-decoration: none;
-    background: rgba(255, 255, 255, 0.09);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 16px;
-    transition: transform 0.3s var(--ease), background 0.3s, border-color 0.3s;
-}
-
-.kd-tile:hover {
-    transform: translateY(-3px);
-    background: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.3);
-}
-
-.kd-tile strong {
-    display: block;
-    font-size: 1.7rem;
+    margin: 10px 0 4px;
+    font-size: 1.85rem;
     font-weight: 800;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
 }
 
-.kd-tile span {
-    display: block;
-    margin-top: 4px;
-    font-size: 0.76rem;
-    color: var(--pink-200);
+.kd-subnum {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--muted);
 }
 
-.kd-tile-alert strong {
-    color: #fcd34d;
+.kd-stat small {
+    font-size: 0.74rem;
+    color: var(--muted);
 }
 
-/* ---------- kartu konten ---------- */
-.kd-card {
-    padding: 0 24px 24px;
-    overflow: hidden;
+/* cms kominfo */
+.kd-cms {
+    padding: 22px;
     background: #fff;
-    border: 1px solid #e8c9d8;
+    border: 1px solid var(--line);
     border-radius: 20px;
-    box-shadow: 0 18px 40px -30px rgba(75, 6, 30, 0.5);
 }
 
-.kd-card-head {
-    margin: 0 -24px 18px;
-    padding: 15px 24px;
-    background: linear-gradient(110deg, var(--wine-900), var(--wine-700) 75%, var(--wine-500));
+.kd-cms-head {
+    margin-bottom: 14px;
+}
+
+.kd-cms-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--wine-700);
+    background: var(--pink-100);
+    border-radius: 999px;
+}
+
+.kd-cms-head h2 {
+    margin: 6px 0 0;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.kd-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px;
+    text-decoration: none;
+    color: var(--ink);
+    background: var(--pink-50);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    transition: transform 0.25s var(--ease), border-color 0.25s;
+}
+
+.kd-tile:hover {
+    transform: translateY(-2px);
+    border-color: #dcaec3;
+}
+
+.kd-tile strong {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--wine-700);
+}
+
+.kd-tile span {
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.kd-tile-alert {
+    background: #fff1f3;
+    border-color: #fecdd6;
+}
+
+/* card & list */
+.kd-card {
+    padding: 22px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 20px;
 }
 
 .kd-card-head h2 {
-    margin: 0;
-    font-size: 0.95rem;
+    margin: 0 0 14px;
+    font-size: 1rem;
     font-weight: 800;
-    color: #fff;
 }
 
 .kd-item {
@@ -701,6 +761,13 @@ onUnmounted(() => {
     color: var(--wine-700);
 }
 
+.kd-member-task {
+    margin-top: 3px !important;
+    font-size: 0.71rem !important;
+    font-weight: 600;
+    color: var(--wine-800) !important;
+}
+
 @media (min-width: 640px) {
     .kd-banner {
         flex-direction: row;
@@ -718,11 +785,6 @@ onUnmounted(() => {
 @keyframes kdUp {
     from { opacity: 0; transform: translateY(18px); }
     to { opacity: 1; transform: none; }
-}
-
-@keyframes kdSheen {
-    0% { transform: translateX(-100%); }
-    40%, 100% { transform: translateX(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

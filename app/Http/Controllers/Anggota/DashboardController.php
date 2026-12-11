@@ -17,30 +17,20 @@ class DashboardController extends Controller
 {
     public function index(Request $request): Response
     {
-        $user = $request->user();
+        $user =$request->user();
 
-        $taskQuery = ProgramTask::with('workProgram:id,title,division_id');
+        $tasks = ProgramTask::with(['workProgram:id,title,division_id', 'assigner:id,name'])
+            ->where('assigned_to_user_id', $user->id)
+            ->orderBy('deadline')
+            ->latest()
+            ->get();
 
-        if (Schema::hasColumn('program_tasks', 'user_id')) {
-            $taskQuery->where('user_id', $user->id);
-        } elseif (Schema::hasColumn('program_tasks', 'assigned_to')) {
-            $taskQuery->where('assigned_to', $user->id);
-        } elseif (Schema::hasColumn('program_tasks', 'pic_id')) {
-            $taskQuery->where('pic_id', $user->id);
-        } else {
-            $taskQuery->whereHas('workProgram', function ($q) use ($user) {
-                $q->where('division_id', $user->division_id);
-            });
-        }
-
-        $tasks = $taskQuery->latest()->get();
-
-        $workPrograms = WorkProgram::where('division_id', $user->division_id)
+        $workPrograms = WorkProgram::where('division_id',$user->division_id)
             ->select('id', 'title', 'status', 'progress', 'target_date')
             ->latest()
             ->get();
 
-        $cashDues = CashDue::where('user_id', $user->id)
+        $cashDues = CashDue::where('user_id',$user->id)
             ->select('id', 'month', 'year', 'amount', 'status', 'paid_at')
             ->orderByDesc('year')
             ->orderByDesc('month')

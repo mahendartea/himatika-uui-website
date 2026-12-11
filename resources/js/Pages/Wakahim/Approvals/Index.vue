@@ -47,7 +47,10 @@ const decide = (prog, status) => {
     activeId.value = prog.id;
     form.status = status;
     form.approval_note = notes[prog.id] || '';
-    form.patch(route('wakahim.approvals.decide', prog.id), {
+    form.transform((data) => ({
+        ...data,
+        _method: 'patch',
+    })).post(route('wakahim.approvals.decide', prog.id), {
         preserveScroll: true,
         onSuccess: () => delete notes[prog.id],
         onFinish: () => (activeId.value = null),

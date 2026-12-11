@@ -12,7 +12,10 @@ const form = useForm({
 });
 
 const updatePassword = () => {
-    form.put(route('password.update'), {
+    form.transform((data) => ({
+        ...data,
+        _method: 'put',
+    })).post(route('password.update'), {
         preserveScroll: true,
         onSuccess: () => form.reset(),
         onError: () => {

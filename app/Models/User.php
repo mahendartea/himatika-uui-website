@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
 {
@@ -23,6 +25,10 @@ class User extends Authenticatable
         'is_public',
     ];
 
+    protected $appends = [
+        'photo_url',
+    ];
+
     protected $hidden = [
         'password',
         'remember_token',
@@ -36,6 +42,21 @@ class User extends Authenticatable
             'is_public' => 'boolean',
             'must_change_pass' => 'boolean',
         ];
+    }
+
+    protected function photoUrl(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            if (! $this->avatar) {
+                return null;
+            }
+
+            if (str_starts_with($this->avatar, 'http')) {
+                return $this->avatar;
+            }
+
+            return Storage::disk('public')->url($this->avatar);
+        });
     }
 
     public function division()

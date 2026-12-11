@@ -20,8 +20,10 @@ const menus = computed(() => {
         return [
             { label: 'Dashboard Eksekutif', route: 'kahim.dashboard' },
             { label: 'Approval Proker', route: 'kahim.approvals.index' },
+            { label: 'Delegasi Tugas', route: 'kahim.tasks.index' },
             { label: 'Monitoring Pengurus', route: 'kahim.monitoring.index' },
             { label: 'Jadwal & Ajukan Rapat', route: 'kahim.meetings.index' },
+            { label: 'Arsip Surat & Berkas', route: 'kahim.documents.index' },
             { label: 'CMS: Berita & Info', route: 'kahim.cms.posts.index' },
             { label: 'CMS: Events', route: 'kahim.cms.events.index' },
             { label: 'CMS: Galeri', route: 'kahim.cms.galleries.index' },

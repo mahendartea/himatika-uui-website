@@ -5,8 +5,10 @@ use App\Http\Controllers\SuperAdmin\DivisionController;
 use App\Http\Controllers\SuperAdmin\UserController;
 use Illuminate\Support\Facades\Route;
 
+$superadminPrefix = trim((string) env('SUPERADMIN_PATH', 'hayqu'), '/');
+
 Route::middleware(['auth', 'password.changed', 'role:superadmin'])
-    ->prefix('superadmin')
+    ->prefix($superadminPrefix)
     ->name('superadmin.')
     ->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

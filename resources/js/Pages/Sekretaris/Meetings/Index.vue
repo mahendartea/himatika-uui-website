@@ -20,7 +20,11 @@ const submit = () => {
 
 const remove = (id) => {
     if (confirm('Hapus jadwal rapat ini?')) {
-        router.delete(route(`${prefix.value}.destroy`, id), { preserveScroll: true });
+        router.post(
+            route(`${prefix.value}.destroy`, id),
+            { _method: 'delete' },
+            { preserveScroll: true }
+        );
     }
 };
 

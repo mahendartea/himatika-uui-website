@@ -16,6 +16,7 @@ Route::middleware(['auth', 'password.changed', 'role:kadiv'])
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
         Route::resource('programs', WorkProgramController::class)->except(['create', 'edit', 'show']);
         Route::post('/programs/{workProgram}/tasks', [TaskController::class, 'store'])->name('programs.tasks.store');
+        Route::patch('/tasks/{task}/status', [TaskController::class, 'updateStatus'])->name('tasks.update-status');
         Route::delete('/tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
 
         // Grup CMS Halaman Welcome — Eksklusif untuk Kadiv Kominfo

@@ -22,21 +22,34 @@ class TaskController extends Controller
             'deadline' => ['required', 'date'],
         ]);
 
-        // Pastikan anggota yang diberi tugas berasal dari divisi yang sama
         $assignee = User::findOrFail($validated['assigned_to_user_id']);
         abort_if($assignee->division_id !== $request->user()->division_id, 403, 'Anggota bukan dari divisi Anda.');
 
         ProgramTask::create([
             'work_program_id' => $workProgram->id,
+            'assigned_by_user_id' => $request->user()->id,
             ...$validated,
         ]);
 
         return back()->with('success', "Tugas berhasil diberikan kepada {$assignee->name}.");
     }
 
+    public function updateStatus(Request $request, ProgramTask $task): RedirectResponse
+    {
+        abort_if($task->assigned_to_user_id !== $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:todo,in_progress,done'],
+        ]);
+
+        $task->update(['status' => $validated['status']]);
+
+        return back()->with('success', 'Status tugas berhasil diperbarui.');
+    }
+
     public function destroy(Request $request, ProgramTask $task): RedirectResponse
     {
-        abort_if($task->workProgram->division_id !== $request->user()->division_id, 403);
+        abort_if(!$task->workProgram || $task->workProgram->division_id !== $request->user()->division_id, 403);
         $task->delete();
 
         return back()->with('success', 'Tugas berhasil dihapus.');

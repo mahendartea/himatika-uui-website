@@ -65,7 +65,11 @@ const submitEdit = () => {
 
 const remove = (id) => {
     if (confirm('Hapus event ini?')) {
-        router.delete(route(`${prefix.value}.destroy`, id), { preserveScroll: true });
+        router.post(
+            route(`${prefix.value}.destroy`, id),
+            { _method: 'delete' },
+            { preserveScroll: true }
+        );
     }
 };
 

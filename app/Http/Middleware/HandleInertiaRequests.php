@@ -19,6 +19,10 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user()?->loadMissing('division:id,name,slug');
 
+        if ($user) {
+            $this->encryptHistory = true;
+        }
+
         return [
             ...parent::share($request),
             'auth' => [
@@ -29,6 +33,7 @@ class HandleInertiaRequests extends Middleware
                     'role' => $user->role,
                     'jabatan_detail' => $user->jabatan_detail,
                     'avatar' => $user->avatar,
+                    'photo_url' => $user->photo_url,
                     'division' => $user->division ? [
                         'id' => $user->division->id,
                         'name' => $user->division->name,

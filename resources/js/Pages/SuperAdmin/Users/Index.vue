@@ -77,7 +77,10 @@ const closeEdit = () => {
 }
 
 const submitEdit = () => {
-    editForm.put(route('superadmin.users.update', editingUser.value.id), {
+    editForm.transform((data) => ({
+        ...data,
+        _method: 'put',
+    })).post(route('superadmin.users.update', editingUser.value.id), {
         preserveScroll: true,
         onSuccess: () => {
             editingUser.value = null
@@ -109,7 +112,7 @@ const resetPassword = (user) => {
         message: `Password ${user.name} (${user.nim}) akan dikembalikan ke password baku sistem.`,
         confirmLabel: 'Reset password',
         tone: 'warn',
-        action: () => router.patch(route('superadmin.users.reset-password', user.id), {}, { preserveScroll: true }),
+        action: () => router.post(route('superadmin.users.reset-password', user.id), { _method: 'patch' }, { preserveScroll: true }),
     })
 }
 
@@ -119,12 +122,12 @@ const deleteUser = (user) => {
         message: `Akun ${user.name} (${user.nim}) akan dihapus permanen. Data tidak bisa dikembalikan.`,
         confirmLabel: 'Hapus akun',
         tone: 'danger',
-        action: () => router.delete(route('superadmin.users.destroy', user.id), { preserveScroll: true }),
+        action: () => router.post(route('superadmin.users.destroy', user.id), { _method: 'delete' }, { preserveScroll: true }),
     })
 }
 
 const toggleActive = (user) => {
-    router.patch(route('superadmin.users.toggle-active', user.id), {}, { preserveScroll: true })
+    router.post(route('superadmin.users.toggle-active', user.id), { _method: 'patch' }, { preserveScroll: true })
 }
 
 // ---------- pencarian & filter ----------

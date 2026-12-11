@@ -36,7 +36,11 @@ const pick = (e) => {
     }
     if (preview.value) URL.revokeObjectURL(preview.value);
     preview.value = URL.createObjectURL(file);
-    form.photo = file;
+
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    form.photo = new File([file], `profil_${Date.now()}.${ext}`, {
+        type: file.type,
+    });
 };
 
 const close = () => {
@@ -53,10 +57,14 @@ const save = () => {
 };
 
 const removePhoto = () => {
-    router.delete(route('profile.photo.destroy'), {
-        preserveScroll: true,
-        onSuccess: close,
-    });
+    router.post(
+        route('profile.photo.destroy'),
+        { _method: 'delete' },
+        {
+            preserveScroll: true,
+            onSuccess: close,
+        }
+    );
 };
 
 const onKey = (e) => e.key === 'Escape' && props.open && close();

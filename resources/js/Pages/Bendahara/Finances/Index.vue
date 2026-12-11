@@ -15,6 +15,8 @@ const props = defineProps({
     },
 });
 
+const proofInput = ref(null);
+
 const form = useForm({
     type: 'income',
     category: '',
@@ -30,6 +32,19 @@ const onInputNominal = (e) => {
     const res = handleRupiahInput(e.target.value);
     nominalDisplay.value = res.display;
     form.amount = res.raw;
+};
+
+const handleProofChange = (e) => {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) {
+        form.proof = null;
+        return;
+    }
+
+    const ext = rawFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+    form.proof = new File([rawFile], `bukti_${Date.now()}.${ext}`, {
+        type: rawFile.type,
+    });
 };
 
 const totalPemasukan = computed(() =>
@@ -48,19 +63,25 @@ const saldoAkhir = computed(() => totalPemasukan.value - totalPengeluaran.value)
 
 const submit = () => {
     form.post(route('sekben.finances.store'), {
+        forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
             form.reset('category', 'amount', 'description', 'proof');
             nominalDisplay.value = '';
+            if (proofInput.value) {
+                proofInput.value.value = '';
+            }
         },
     });
 };
 
 const hapusTransaksi = (id) => {
     if (confirm('Yakin ingin menghapus catatan transaksi ini?')) {
-        router.delete(route('sekben.finances.destroy', id), {
-            preserveScroll: true,
-        });
+        router.post(
+            route('sekben.finances.destroy', id),
+            { _method: 'delete' },
+            { preserveScroll: true }
+        );
     }
 };
 
@@ -194,9 +215,10 @@ const errorText = 'mt-1.5 text-xs font-medium text-rose-600';
                     <div>
                         <label :class="label">Bukti Nota / Struk (Opsional)</label>
                         <input
+                            ref="proofInput"
                             type="file"
                             accept="image/*,.pdf"
-                            @change="form.proof = $event.target.files[0]"
+                            @change="handleProofChange"
                             :class="fileField"
                         />
                         <p v-if="form.errors.proof" :class="errorText">{{ form.errors.proof }}</p>

@@ -3,8 +3,9 @@ import { Head, useForm, router } from '@inertiajs/vue3';
 import { reactive, ref } from 'vue';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 
-defineProps({
+const props = defineProps({
     programs: { type: Array, default: () => [] },
+    members: { type: Array, default: () => [] },
 });
 
 const statusMeta = {
@@ -16,6 +17,14 @@ const statusMeta = {
 };
 
 const meta = (status) => statusMeta[status] ?? { label: status || 'Menunggu', cls: 'is-pending' };
+
+const taskStatusMeta = {
+    todo: { label: 'Belum', cls: 'is-todo' },
+    in_progress: { label: 'Berjalan', cls: 'is-progress' },
+    done: { label: 'Selesai', cls: 'is-done' },
+};
+
+const taskMeta = (status) => taskStatusMeta[status] ?? { label: status || 'Belum', cls: 'is-todo' };
 
 // ---------- ajukan proker baru ----------
 
@@ -34,7 +43,6 @@ const submit = () => {
 
 // ---------- progres ----------
 
-// nilai sementara saat slider digeser; disimpan ke server saat dilepas
 const draft = reactive({});
 const savingId = ref(null);
 
@@ -43,9 +51,10 @@ const shownProgress = (prog) => draft[prog.id] ?? (Number(prog.progress) || 0);
 const updateProgress = (prog, newProgress) => {
     savingId.value = prog.id;
 
-    router.put(
+    router.post(
         route('kadiv.programs.update', prog.id),
         {
+            _method: 'put',
             title: prog.title,
             description: prog.description,
             target_date: prog.target_date,
@@ -58,6 +67,81 @@ const updateProgress = (prog, newProgress) => {
                 savingId.value = null;
             },
         },
+    );
+};
+
+const deleteProgram = (prog) => {
+    if (!confirm(`Hapus draft program kerja "${prog.title}"?`)) return;
+
+    router.post(
+        route('kadiv.programs.destroy', prog.id),
+        { _method: 'delete' },
+        { preserveScroll: true },
+    );
+};
+
+// ---------- delegasi tugas ke anggota ----------
+
+const openTaskFormId = ref(null);
+const taskDrafts = reactive({});
+const taskSubmittingId = ref(null);
+const taskErrors = reactive({});
+
+const ensureTaskDraft = (prog) => {
+    if (!taskDrafts[prog.id]) {
+        taskDrafts[prog.id] = {
+            assigned_to_user_id: props.members[0]?.id ?? '',
+            task_name: '',
+            deadline: prog.target_date ? String(prog.target_date).slice(0, 10) : '',
+            notes: '',
+        };
+    }
+    return taskDrafts[prog.id];
+};
+
+const toggleTaskForm = (prog) => {
+    if (openTaskFormId.value === prog.id) {
+        openTaskFormId.value = null;
+        return;
+    }
+    ensureTaskDraft(prog);
+    openTaskFormId.value = prog.id;
+};
+
+const submitTask = (prog) => {
+    const payload = ensureTaskDraft(prog);
+    if (taskSubmittingId.value) return;
+
+    taskSubmittingId.value = prog.id;
+    delete taskErrors[prog.id];
+
+    router.post(route('kadiv.programs.tasks.store', prog.id), payload, {
+        preserveScroll: true,
+        onSuccess: () => {
+            taskDrafts[prog.id] = {
+                assigned_to_user_id: props.members[0]?.id ?? '',
+                task_name: '',
+                deadline: prog.target_date ? String(prog.target_date).slice(0, 10) : '',
+                notes: '',
+            };
+            openTaskFormId.value = null;
+        },
+        onError: (errors) => {
+            taskErrors[prog.id] = Object.values(errors)[0] || 'Gagal menambahkan tugas.';
+        },
+        onFinish: () => {
+            taskSubmittingId.value = null;
+        },
+    });
+};
+
+const deleteTask = (task) => {
+    if (!confirm(`Hapus tugas "${task.task_name}"?`)) return;
+
+    router.post(
+        route('kadiv.tasks.destroy', task.id),
+        { _method: 'delete' },
+        { preserveScroll: true },
     );
 };
 </script>
@@ -80,8 +164,8 @@ const updateProgress = (prog, newProgress) => {
 
                 <div class="wp-banner-text">
                     <span class="wp-eyebrow">Kepala Divisi</span>
-                    <h1>Program Kerja Divisi</h1>
-                    <p>Ajukan proker baru, pantau keputusan pimpinan, dan perbarui progres pelaksanaan.</p>
+                    <h1>Program Kerja &amp; Delegasi Tugas</h1>
+                    <p>Ajukan proker baru, perbarui progres pelaksanaan, dan bagikan tugas ke anggota divisi.</p>
                 </div>
 
                 <div class="wp-banner-count">
@@ -170,7 +254,17 @@ const updateProgress = (prog, newProgress) => {
                             </div>
                         </div>
 
-                        <span class="wp-status" :class="meta(prog.status).cls">{{ meta(prog.status).label }}</span>
+                        <div class="wp-top-actions">
+                            <span class="wp-status" :class="meta(prog.status).cls">{{ meta(prog.status).label }}</span>
+                            <button
+                                v-if="prog.status !== 'approved' && prog.status !== 'completed'"
+                                type="button"
+                                class="wp-del-prog"
+                                @click="deleteProgram(prog)"
+                            >
+                                Hapus Draft
+                            </button>
+                        </div>
                     </div>
 
                     <div class="wp-progress">
@@ -198,6 +292,101 @@ const updateProgress = (prog, newProgress) => {
                             @input="draft[prog.id] = Number($event.target.value)"
                             @change="updateProgress(prog, $event.target.value)"
                         />
+                    </div>
+
+                    <!-- Tugas anggota pada proker ini -->
+                    <div class="wp-tasks">
+                        <div class="wp-tasks-head">
+                            <div>
+                                <h4>Pembagian Tugas Anggota ({{ prog.tasks?.length || 0 }})</h4>
+                                <p>Tugas yang dibuat akan langsung tampil di dashboard anggota terkait.</p>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="wp-task-toggle"
+                                :disabled="!members.length"
+                                @click="toggleTaskForm(prog)"
+                            >
+                                {{ openTaskFormId === prog.id ? 'Tutup Form' : '+ Tambah Tugas' }}
+                            </button>
+                        </div>
+
+                        <p v-if="!members.length" class="wp-task-hint">
+                            Belum ada anggota terdaftar di divisi ini untuk diberi tugas.
+                        </p>
+
+                        <!-- Form delegasi tugas -->
+                        <form
+                            v-if="openTaskFormId === prog.id && members.length"
+                            class="wp-task-form"
+                            @submit.prevent="submitTask(prog)"
+                        >
+                            <div class="grid sm:grid-cols-3 gap-3">
+                                <div class="wp-field">
+                                    <label>Anggota Penerima</label>
+                                    <select v-model="taskDrafts[prog.id].assigned_to_user_id" required>
+                                        <option v-for="m in members" :key="m.id" :value="m.id">
+                                            {{ m.name }} ({{ m.jabatan_detail || m.role }})
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <div class="wp-field">
+                                    <label>Nama Tugas</label>
+                                    <input
+                                        v-model="taskDrafts[prog.id].task_name"
+                                        type="text"
+                                        required
+                                        placeholder="Misal: Buat desain pamflet acara"
+                                    />
+                                </div>
+
+                                <div class="wp-field">
+                                    <label>Deadline</label>
+                                    <input v-model="taskDrafts[prog.id].deadline" type="date" required />
+                                </div>
+                            </div>
+
+                            <div class="wp-field">
+                                <label>Catatan / Arahan Tugas (Opsional)</label>
+                                <input
+                                    v-model="taskDrafts[prog.id].notes"
+                                    type="text"
+                                    placeholder="Detail teknis atau koordinasi yang dibutuhkan"
+                                />
+                            </div>
+
+                            <p v-if="taskErrors[prog.id]" class="wp-error">{{ taskErrors[prog.id] }}</p>
+
+                            <button
+                                type="submit"
+                                class="wp-task-save"
+                                :disabled="taskSubmittingId === prog.id"
+                            >
+                                {{ taskSubmittingId === prog.id ? 'Menyimpan...' : 'Kirim Tugas ke Anggota' }}
+                            </button>
+                        </form>
+
+                        <!-- Daftar tugas proker -->
+                        <div v-if="prog.tasks?.length" class="wp-task-list">
+                            <div v-for="t in prog.tasks" :key="t.id" class="wp-task-row">
+                                <div class="min-w-0">
+                                    <div class="wp-task-title-wrap">
+                                        <strong :class="{ 'is-done': t.status === 'done' }">{{ t.task_name }}</strong>
+                                        <span class="wp-tbadge" :class="taskMeta(t.status).cls">
+                                            {{ taskMeta(t.status).label }}
+                                        </span>
+                                    </div>
+                                    <p class="wp-task-sub">
+                                        PIC: <b>{{ t.assignee?.name || '-' }}</b> • Deadline: {{ $formatTanggal(t.deadline) }}
+                                    </p>
+                                    <p v-if="t.notes" class="wp-task-note">{{ t.notes }}</p>
+                                </div>
+
+                                <button type="button" class="wp-task-del" @click="deleteTask(t)">Hapus</button>
+                            </div>
+                        </div>
                     </div>
                 </article>
 
@@ -354,11 +543,12 @@ const updateProgress = (prog, newProgress) => {
 }
 
 .wp-field input,
-.wp-field textarea {
+.wp-field textarea,
+.wp-field select {
     width: 100%;
-    padding: 12px 14px;
+    padding: 11px 14px;
     font: inherit;
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     color: var(--ink);
     background: var(--pink-50);
     border: 1px solid var(--line);
@@ -379,7 +569,8 @@ const updateProgress = (prog, newProgress) => {
 }
 
 .wp-field input:focus,
-.wp-field textarea:focus {
+.wp-field textarea:focus,
+.wp-field select:focus {
     background: #fff;
     border-color: var(--wine-500);
     box-shadow: 0 0 0 4px rgba(167, 44, 91, 0.12);
@@ -479,6 +670,31 @@ const updateProgress = (prog, newProgress) => {
     flex-direction: column-reverse;
     align-items: flex-start;
     gap: 12px;
+}
+
+.wp-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.wp-del-prog {
+    padding: 5px 11px;
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #be123c;
+    background: #fff1f3;
+    border: 1px solid #fecdd6;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.wp-del-prog:hover {
+    color: #fff;
+    background: #be123c;
 }
 
 .wp-item h3 {
@@ -600,6 +816,172 @@ const updateProgress = (prog, newProgress) => {
 .wp-range:disabled {
     opacity: 0.6;
     cursor: wait;
+}
+
+/* ---------- tugas anggota ---------- */
+.wp-tasks {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid #f3e3ea;
+}
+
+.wp-tasks-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.wp-tasks-head h4 {
+    margin: 0;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--ink);
+}
+
+.wp-tasks-head p {
+    margin: 2px 0 0;
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+
+.wp-task-toggle {
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--wine-700);
+    background: var(--pink-100);
+    border: 1px solid #e7c2d3;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.wp-task-toggle:hover:not(:disabled) {
+    color: #fff;
+    background: var(--wine-700);
+}
+
+.wp-task-toggle:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.wp-task-hint {
+    margin: 10px 0 0;
+    font-size: 0.76rem;
+    color: var(--muted);
+}
+
+.wp-task-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 16px;
+    background: #fff;
+    border: 1px dashed #dfbacb;
+    border-radius: 14px;
+}
+
+.wp-task-save {
+    align-self: flex-start;
+    padding: 9px 18px;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, var(--wine-800), var(--wine-500));
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.wp-task-save:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.wp-task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.wp-task-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 14px;
+    background: var(--pink-50);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.wp-task-title-wrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wp-task-title-wrap strong {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.wp-task-title-wrap strong.is-done {
+    color: #9e8491;
+    text-decoration: line-through;
+}
+
+.wp-tbadge {
+    padding: 2px 9px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-radius: 999px;
+}
+
+.wp-tbadge.is-todo { color: #6d4a5d; background: #f3dfe8; }
+.wp-tbadge.is-progress { color: #92400e; background: #fef3c7; }
+.wp-tbadge.is-done { color: #065f46; background: #d1fae5; }
+
+.wp-task-sub {
+    margin: 3px 0 0;
+    font-size: 0.74rem;
+    color: var(--muted);
+}
+
+.wp-task-note {
+    margin: 3px 0 0;
+    font-size: 0.75rem;
+    color: #5d4453;
+}
+
+.wp-task-del {
+    flex-shrink: 0;
+    padding: 6px 11px;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #be123c;
+    background: #fff;
+    border: 1px solid #fecdd6;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.wp-task-del:hover {
+    color: #fff;
+    background: #be123c;
 }
 
 .wp-empty {

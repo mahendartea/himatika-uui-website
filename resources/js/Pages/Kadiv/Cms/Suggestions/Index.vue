@@ -57,9 +57,9 @@ const sendReply = (id) => {
     busyId.value = id;
     delete errors[id];
 
-    router.patch(
+    router.post(
         route(replyRouteName.value, id),
-        { reply: text },
+        { _method: 'patch', reply: text },
         {
             preserveScroll: true,
             onSuccess: () => {

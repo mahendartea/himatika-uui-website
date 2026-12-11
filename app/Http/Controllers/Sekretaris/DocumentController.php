@@ -8,6 +8,7 @@ use App\Models\Document;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,7 +31,11 @@ class DocumentController extends Controller
             'file' => ['required', 'file', 'mimes:pdf,doc,docx', 'max:5120'],
         ]);
 
-        $path = $request->file('file')->store('documents', 'local');
+        $uploadedFile = $request->file('file');
+        $extension = strtolower($uploadedFile->getClientOriginalExtension());
+        $safeFilename = now()->format('Ymd_His').'_'.Str::random(12).'.'.$extension;
+
+        $path = $uploadedFile->storeAs('documents', $safeFilename, 'local');
 
         $document = Document::create([
             'uploaded_by' => $request->user()->id,
@@ -51,11 +56,9 @@ class DocumentController extends Controller
         abort_unless(Storage::disk('local')->exists($document->file_path), 404);
 
         $extension = pathinfo($document->file_path, PATHINFO_EXTENSION);
+        $downloadName = Str::slug($document->title).($extension ? '.'.$extension : '');
 
-        return Storage::disk('local')->download(
-            $document->file_path,
-            $document->title.($extension ? '.'.$extension : ''),
-        );
+        return Storage::disk('local')->download($document->file_path, $downloadName);
     }
 
     public function destroy(Document $document): RedirectResponse

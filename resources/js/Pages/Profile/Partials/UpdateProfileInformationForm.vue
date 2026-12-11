@@ -17,6 +17,13 @@ const form = useForm({
     email: user.email,
 });
 
+const submit = () => {
+    form.transform((data) => ({
+        ...data,
+        _method: 'patch',
+    })).post(route('profile.update'));
+};
+
 const field =
     'mt-1.5 block w-full rounded-xl border border-[#e9cbd9] bg-white px-3.5 py-2.5 text-sm text-[#321321] placeholder:text-[#b59aa9] ' +
     'transition focus:border-[#a72c5b] focus:outline-none focus:ring-4 focus:ring-[#a72c5b]/15';
@@ -36,7 +43,7 @@ const errorText = 'mt-1.5 text-xs font-medium text-rose-600';
         </header>
 
         <form
-            @submit.prevent="form.patch(route('profile.update'))"
+            @submit.prevent="submit"
             class="mt-6 space-y-6"
         >
             <div>

@@ -3140,8 +3140,13 @@ button { cursor: pointer; }
     .event-card { align-items: flex-start; flex-wrap: wrap; gap: 14px; }
     .event-card:hover { transform: none; }
 
+   .suggestion-layout,
+    .suggestion-layout.has-answers { grid-template-columns: minmax(0, 1fr); gap: 20px; }
     .suggestion-form,
-    .answers { padding: 24px 18px; }
+    .answers { padding: 24px 18px; border-radius: 20px; }
+    .form-row { grid-template-columns: 1fr; gap: 14px; }
+    .category-chips { flex-wrap: wrap; gap: 8px; }
+    .form-submit { width: 100%; justify-content: center; }
 
     .main-footer { padding-top: 70px; }
     .footer-top { gap: 36px; padding-bottom: 44px; }

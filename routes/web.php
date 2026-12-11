@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\Public\SitemapController;
 use App\Http\Controllers\Public\WelcomeController;
 use Illuminate\Support\Facades\Route;
@@ -14,6 +15,12 @@ Route::get('/events/{event:slug}', [WelcomeController::class, 'showEvent'])->nam
 Route::post('/kotak-saran', [WelcomeController::class, 'storeSuggestion'])
     ->middleware('throttle:5,1') // Anti-spam kotak saran: maksimal 5 kiriman per menit
     ->name('public.suggestions.store');
+
+// Upload & Hapus Foto Profil (Semua Role Pengurus)
+Route::middleware(['auth', 'password.changed'])->group(function () {
+    Route::post('/profile/photo', [ProfilePhotoController::class, 'update'])->name('profile.photo.update');
+    Route::delete('/profile/photo', [ProfilePhotoController::class, 'destroy'])->name('profile.photo.destroy');
+});
 
 require __DIR__.'/auth.php';
 require __DIR__.'/roles/superadmin.php';

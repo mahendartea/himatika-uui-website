@@ -26,7 +26,10 @@ const confirmState = computed(() => {
 });
 
 const submit = () => {
-    form.put(route('password.force.update'), {
+    form.transform((data) => ({
+        ...data,
+        _method: 'put',
+    })).post(route('password.force.update'), {
         onFinish: () => form.reset(),
     });
 };

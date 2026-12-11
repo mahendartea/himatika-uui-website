@@ -33,7 +33,10 @@ const attendanceForm = useForm({
 
 const saveNotulensi = () => {
     if (isKahim.value) return;
-    noteForm.put(route(`${prefix.value}.update`, props.meeting.id), { preserveScroll: true });
+    noteForm.transform((data) => ({
+        ...data,
+        _method: 'put',
+    })).post(route(`${prefix.value}.update`, props.meeting.id), { preserveScroll: true });
 };
 
 const saveAttendances = () => {

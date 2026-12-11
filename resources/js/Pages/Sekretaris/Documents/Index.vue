@@ -1,5 +1,6 @@
 <script setup>
-import { Head, useForm, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Head, useForm, usePage, router } from '@inertiajs/vue3';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 
 defineProps({
@@ -9,45 +10,81 @@ defineProps({
     },
 });
 
+const page = usePage();
+const isKahim = computed(() => page.props.auth.user?.role === 'kahim');
+const downloadRouteName = computed(() =>
+    isKahim.value ? 'kahim.documents.download' : 'sekben.documents.download'
+);
+
+const fileInput = ref(null);
+
 const form = useForm({
     title: '',
-    document_number: '',
-    category: 'surat_masuk',
+    letter_number: '',
+    type: 'surat_masuk',
     document_date: new Date().toISOString().slice(0, 10),
     file: null,
 });
 
+const handleFileChange = (event) => {
+    const rawFile = event.target.files?.[0];
+    if (!rawFile) {
+        form.file = null;
+        return;
+    }
+
+    // Bersihkan nama file di sisi klien agar tidak memicu blokir WAF/ModSecurity
+    const ext = rawFile.name.split('.').pop()?.toLowerCase() || 'pdf';
+    const cleanFile = new File([rawFile], `dokumen_${Date.now()}.${ext}`, {
+        type: rawFile.type,
+    });
+    form.file = cleanFile;
+};
+
 const submit = () => {
     form.post(route('sekben.documents.store'), {
+        forceFormData: true,
         preserveScroll: true,
-        onSuccess: () => form.reset('title', 'document_number', 'file'),
+        onSuccess: () => {
+            form.reset('title', 'letter_number', 'file');
+            if (fileInput.value) {
+                fileInput.value.value = '';
+            }
+        },
     });
 };
 
 const hapusDokumen = (id) => {
     if (confirm('Yakin ingin menghapus arsip dokumen ini?')) {
-        router.delete(route('sekben.documents.destroy', id), {
-            preserveScroll: true,
-        });
+        // Gunakan POST + _method spoofing agar tidak diblokir firewall server pada HTTP DELETE
+        router.post(
+            route('sekben.documents.destroy', id),
+            { _method: 'delete' },
+            { preserveScroll: true }
+        );
     }
 };
 
-const labelKategori = (cat) => {
-    return {
-        surat_masuk: 'SURAT MASUK',
-        surat_keluar: 'SURAT KELUAR',
-        proposal: 'PROPOSAL',
-        lpj: 'LPJ',
-    }[cat] || cat.toUpperCase();
+const labelKategori = (type) => {
+    return (
+        {
+            surat_masuk: 'SURAT MASUK',
+            surat_keluar: 'SURAT KELUAR',
+            proposal: 'PROPOSAL',
+            lpj: 'LPJ',
+            lainnya: 'LAINNYA',
+        }[type] || (type ? type.toUpperCase() : '-')
+    );
 };
 
-const kategoriClass = (cat) =>
+const kategoriClass = (type) =>
     ({
         surat_masuk: 'bg-sky-50 text-sky-700',
         surat_keluar: 'bg-[#f9e8ef] text-[#790d35]',
         proposal: 'bg-amber-50 text-amber-700',
         lpj: 'bg-emerald-50 text-emerald-700',
-    })[cat] ?? 'bg-slate-100 text-slate-500';
+        lainnya: 'bg-purple-50 text-purple-700',
+    })[type] ?? 'bg-slate-100 text-slate-500';
 
 const field =
     'w-full rounded-xl border border-[#e9cbd9] bg-white px-3.5 py-2.5 text-sm text-[#321321] placeholder:text-[#b59aa9] ' +
@@ -74,12 +111,13 @@ const errorText = 'mt-1.5 text-xs font-medium text-rose-600';
                     Arsip Surat Masuk/Keluar &amp; Berkas Organisasi
                 </h1>
                 <p class="mt-1 text-sm text-[#7d6272]">
-                    Penyimpanan dokumen resmi HIMATIKA (format PDF, DOC, atau DOCX).
+                    {{ isKahim ? 'Daftar arsip surat dan berkas resmi HIMATIKA yang diunggah oleh Sekretaris & Bendahara.' : 'Penyimpanan dokumen resmi HIMATIKA (format PDF, DOC, atau DOCX).' }}
                 </p>
                 <div class="mt-4 h-[3px] w-14 rounded-full bg-gradient-to-r from-[#790d35] to-[#e7a9c3]"></div>
             </div>
 
             <form
+                v-if="!isKahim"
                 @submit.prevent="submit"
                 class="space-y-5 rounded-2xl border border-[#efd7e2] bg-[#fffafd] p-6 shadow-sm sm:p-8"
             >
@@ -101,36 +139,40 @@ const errorText = 'mt-1.5 text-xs font-medium text-rose-600';
                     <div>
                         <label :class="label">Nomor Surat / Berkas</label>
                         <input
-                            v-model="form.document_number"
+                            v-model="form.letter_number"
                             type="text"
                             placeholder="001/HIMATIKA/XI/2026"
                             :class="field"
                         />
-                        <p v-if="form.errors.document_number" :class="errorText">{{ form.errors.document_number }}</p>
+                        <p v-if="form.errors.letter_number" :class="errorText">{{ form.errors.letter_number }}</p>
                     </div>
 
                     <div>
                         <label :class="label">Kategori</label>
-                        <select v-model="form.category" :class="field">
+                        <select v-model="form.type" :class="field">
                             <option value="surat_masuk">Surat Masuk</option>
                             <option value="surat_keluar">Surat Keluar</option>
                             <option value="proposal">Proposal</option>
                             <option value="lpj">LPJ</option>
+                            <option value="lainnya">Lainnya</option>
                         </select>
+                        <p v-if="form.errors.type" :class="errorText">{{ form.errors.type }}</p>
                     </div>
 
                     <div>
                         <label :class="label">Tanggal Dokumen</label>
                         <input v-model="form.document_date" type="date" :class="field" required />
+                        <p v-if="form.errors.document_date" :class="errorText">{{ form.errors.document_date }}</p>
                     </div>
                 </div>
 
                 <div>
-                    <label :class="label">File Dokumen (PDF / DOC / DOCX)</label>
+                    <label :class="label">File Dokumen (PDF / DOC / DOCX, maks. 5 MB)</label>
                     <input
+                        ref="fileInput"
                         type="file"
                         accept=".pdf,.doc,.docx"
-                        @change="form.file = $event.target.files[0]"
+                        @change="handleFileChange"
                         :class="fileField"
                         required
                     />
@@ -158,29 +200,31 @@ const errorText = 'mt-1.5 text-xs font-medium text-rose-600';
                     <div
                         v-for="doc in documents"
                         :key="doc.id"
-                        class="flex items-center justify-between gap-4 rounded-2xl border border-[#efd7e2] bg-white p-4 shadow-sm transition hover:border-[#e3bfd0] hover:shadow-md hover:shadow-[#4b061e]/5 sm:p-5"
+                        class="flex flex-col justify-between gap-4 rounded-2xl border border-[#efd7e2] bg-white p-4 shadow-sm transition hover:border-[#e3bfd0] hover:shadow-md hover:shadow-[#4b061e]/5 sm:flex-row sm:items-center sm:p-5"
                     >
                         <div class="min-w-0">
                             <span
                                 class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide"
-                                :class="kategoriClass(doc.category)"
+                                :class="kategoriClass(doc.type)"
                             >
-                                {{ labelKategori(doc.category) }}
+                                {{ labelKategori(doc.type) }}
                             </span>
                             <h3 class="mt-1.5 truncate text-base font-bold text-[#321321]">{{ doc.title }}</h3>
                             <p class="mt-0.5 text-xs text-[#7d6272]">
-                                No: {{ doc.document_number || '-' }} • Tanggal: {{ $formatTanggal(doc.document_date) }}
+                                No: {{ doc.letter_number || '-' }} • Tanggal: {{ $formatTanggal(doc.document_date) }}
+                                <span v-if="doc.uploader?.name"> • Diunggah oleh: {{ doc.uploader.name }}</span>
                             </p>
                         </div>
 
                         <div class="flex shrink-0 items-center gap-2">
                             <a
-                                :href="route('sekben.documents.download', doc.id)"
+                                :href="route(downloadRouteName, doc.id)"
                                 class="rounded-lg border border-[#e3bfd0] px-3.5 py-2 text-xs font-bold text-[#790d35] transition hover:border-[#790d35] hover:bg-[#790d35] hover:text-white"
                             >
                                 Download
                             </a>
                             <button
+                                v-if="!isKahim"
                                 @click="hapusDokumen(doc.id)"
                                 class="rounded-lg border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 transition hover:border-rose-600 hover:bg-rose-600 hover:text-white"
                             >

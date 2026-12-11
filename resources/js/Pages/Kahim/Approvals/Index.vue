@@ -5,6 +5,7 @@ import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 
 const props = defineProps({
     programs: { type: Array, default: () => [] },
+    divisions: { type: Array, default: () => [] },
 });
 
 const tabs = [
@@ -30,13 +31,34 @@ const group = (status) => {
     return 'pending';
 };
 
+const initialDivision = typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('division') || 'all'
+    : 'all';
+
 const activeTab = ref('all');
+const selectedDivision = ref(initialDivision);
 const search = ref('');
 const notes = reactive({});
 
-const counts = computed(() => {
-    const result = { all: props.programs.length, pending: 0, approved: 0, revision: 0, rejected: 0 };
+const divisionOptions = computed(() => {
+    if (props.divisions.length) return props.divisions;
+    const map = new Map();
     props.programs.forEach((prog) => {
+        if (prog.division?.id && prog.division?.name) {
+            map.set(prog.division.id, prog.division);
+        }
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+});
+
+const programsByDivision = computed(() => {
+    if (selectedDivision.value === 'all') return props.programs;
+    return props.programs.filter((prog) => String(prog.division_id ?? prog.division?.id ?? '') === String(selectedDivision.value));
+});
+
+const counts = computed(() => {
+    const result = { all: programsByDivision.value.length, pending: 0, approved: 0, revision: 0, rejected: 0 };
+    programsByDivision.value.forEach((prog) => {
         result[group(prog.status)] += 1;
     });
     return result;
@@ -45,7 +67,7 @@ const counts = computed(() => {
 const filtered = computed(() => {
     const query = search.value.trim().toLowerCase();
 
-    return props.programs.filter((prog) => {
+    return programsByDivision.value.filter((prog) => {
         if (activeTab.value !== 'all' && group(prog.status) !== activeTab.value) return false;
         if (!query) return true;
 
@@ -79,7 +101,10 @@ const decide = (prog, status) => {
     form.status = status;
     form.approval_note = (notes[prog.id] || '').trim();
 
-    form.patch(route('kahim.approvals.decide', prog.id), {
+    form.transform((data) => ({
+        ...data,
+        _method: 'patch',
+    })).post(route('kahim.approvals.decide', prog.id), {
         preserveScroll: true,
         onSuccess: () => {
             delete notes[prog.id];
@@ -146,13 +171,22 @@ const isBusy = (prog, status) => form.processing && activeId.value === prog.id &
                     </button>
                 </div>
 
-                <label class="ap-search">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="11" cy="11" r="7" />
-                        <path d="m20 20-3.5-3.5" />
-                    </svg>
-                    <input v-model="search" type="search" placeholder="Cari judul, divisi, atau PIC" aria-label="Cari proker" />
-                </label>
+                <div class="ap-controls">
+                    <select v-model="selectedDivision" class="ap-select" aria-label="Filter berdasarkan divisi">
+                        <option value="all">Semua Divisi</option>
+                        <option v-for="div in divisionOptions" :key="div.id" :value="String(div.id)">
+                            {{ div.name }}
+                        </option>
+                    </select>
+
+                    <label class="ap-search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="11" cy="11" r="7" />
+                            <path d="m20 20-3.5-3.5" />
+                        </svg>
+                        <input v-model="search" type="search" placeholder="Cari judul, divisi, atau PIC" aria-label="Cari proker" />
+                    </label>
+                </div>
             </section>
 
             <!-- Daftar proker -->
@@ -401,6 +435,32 @@ const isBusy = (prog, status) => form.processing && activeId.value === prog.id &
     background: rgba(255, 255, 255, 0.22);
 }
 
+.ap-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ap-select {
+    height: 44px;
+    padding: 0 36px 0 14px;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--wine-700);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.ap-select:focus {
+    border-color: var(--wine-500);
+    box-shadow: 0 0 0 4px rgba(167, 44, 91, 0.12);
+}
+
 .ap-search {
     position: relative;
     display: block;
@@ -631,15 +691,18 @@ const isBusy = (prog, status) => form.processing && activeId.value === prog.id &
         padding: 30px 34px;
     }
 
-    .ap-toolbar {
+    .ap-controls {
         flex-direction: row;
         align-items: center;
-        justify-content: space-between;
+    }
+
+    .ap-select {
+        min-width: 190px;
+        flex-shrink: 0;
     }
 
     .ap-search {
-        width: 280px;
-        flex-shrink: 0;
+        flex: 1;
     }
 
     .ap-card-top {
@@ -652,6 +715,18 @@ const isBusy = (prog, status) => form.processing && activeId.value === prog.id &
     .ap-status-wrap {
         text-align: right;
         max-width: 240px;
+    }
+}
+
+@media (min-width: 1024px) {
+    .ap-toolbar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .ap-search {
+        width: 250px;
     }
 }
 

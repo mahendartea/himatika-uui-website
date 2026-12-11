@@ -29,13 +29,17 @@ const closeDialog = () => {
 const confirmRemove = () => {
     if (!target.value) return;
     deleting.value = true;
-    router.delete(route('superadmin.divisions.destroy', target.value.id), {
-        preserveScroll: true,
-        onFinish: () => {
-            deleting.value = false;
-            target.value = null;
-        },
-    });
+    router.post(
+        route('superadmin.divisions.destroy', target.value.id),
+        { _method: 'delete' },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                deleting.value = false;
+                target.value = null;
+            },
+        }
+    );
 };
 
 const filtered = computed(() => {

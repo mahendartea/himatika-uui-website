@@ -32,9 +32,9 @@ const updatingId = ref(null);
 
 const updateTaskStatus = (taskId, newStatus) => {
     updatingId.value = taskId;
-    router.patch(
-        route('anggota.tasks.update', taskId),
-        { status: newStatus },
+    router.post(
+        route('anggota.tasks.update-status', taskId),
+        { _method: 'patch', status: newStatus },
         {
             preserveScroll: true,
             onFinish: () => (updatingId.value = null),
@@ -86,6 +86,22 @@ const attendClass = (s) => {
     return 'is-mute';
 };
 
+const prokerStatusLabel = (s) => ({
+    pending: 'Menunggu ACC',
+    approved: 'Disetujui',
+    revision: 'Revisi',
+    rejected: 'Ditolak',
+    completed: 'Selesai',
+}[s] || s);
+
+const prokerStatusClass = (s) => ({
+    pending: 'is-warn',
+    approved: 'is-ok',
+    revision: 'is-warn',
+    rejected: 'is-bad',
+    completed: 'is-ok',
+}[s] || 'is-mute');
+
 /* hitung naik */
 const shown = reactive({ tasks: 0, unpaid: 0, hadir: 0 });
 const animateKey = (key, to, duration = 900) => {
@@ -128,8 +144,8 @@ const initials = computed(() =>
                     <div>
                         <h1>Halo, {{ user?.name }}</h1>
                         <p>
-                            Divisi {{ user?.division?.name || '-' }}. Pantau tugas program kerja, status kas
-                            pribadi, dan kehadiran rapatmu.
+                            Divisi {{ user?.division?.name || '-' }}. Pantau tugas program kerja dari Kadiv maupun
+                            instruksi pimpinan, status kas pribadi, dan kehadiran rapatmu.
                         </p>
                     </div>
                 </div>
@@ -149,7 +165,7 @@ const initials = computed(() =>
                     <div class="ag-progress" aria-hidden="true">
                         <span :style="{ width: taskPercent + '%' }"></span>
                     </div>
-                    <p class="ag-stat-note">{{ doneTasks }} selesai, {{ taskPercent }}% dari penugasan proker</p>
+                    <p class="ag-stat-note">{{ doneTasks }} selesai, {{ taskPercent }}% dari total penugasan</p>
                 </article>
 
                 <article class="ag-stat" :class="{ 'is-alert': unpaidCash.length > 0, 'is-good': unpaidCash.length === 0 }" style="--i: 1">
@@ -212,16 +228,21 @@ const initials = computed(() =>
                     <TransitionGroup name="ag-item" tag="div" class="ag-list">
                         <article v-for="(t, i) in visibleTasks" :key="t.id" class="ag-task" :style="{ '--n': i }">
                             <div class="ag-task-main">
-                                <span class="ag-tag">{{ t.work_program?.title || 'Program Kerja' }}</span>
-                                <h3 :class="{ 'is-done': t.status === 'done' }">{{ t.title }}</h3>
-                                <p v-if="t.description">{{ t.description }}</p>
+                                <div class="ag-task-meta">
+                                    <span class="ag-tag">{{ t.work_program?.title || t.category_label || 'Instruksi Kahim' }}</span>
+                                    <span v-if="t.deadline" class="ag-deadline">
+                                        Deadline: {{ $formatTanggal(t.deadline) }}
+                                    </span>
+                                </div>
+                                <h3 :class="{ 'is-done': t.status === 'done' }">{{ t.task_name || t.title }}</h3>
+                                <p v-if="t.notes || t.description">{{ t.notes || t.description }}</p>
                             </div>
 
                             <div
                                 class="ag-seg"
                                 :class="[`is-${t.status}`, { 'is-busy': updatingId === t.id }]"
                                 role="group"
-                                :aria-label="`Status tugas ${t.title}`"
+                                :aria-label="`Status tugas ${t.task_name || t.title}`"
                             >
                                 <button
                                     v-for="s in statusOptions"
@@ -246,7 +267,7 @@ const initials = computed(() =>
                             </svg>
                         </div>
                         <p v-if="tasks.length">Tidak ada tugas dengan status ini.</p>
-                        <p v-else>Belum ada tugas khusus yang diberikan kepadamu.</p>
+                        <p v-else>Belum ada tugas yang diberikan kepadamu.</p>
                         <button v-if="tasks.length" type="button" class="ag-reset" @click="taskFilter = 'all'">
                             Tampilkan semua
                         </button>
@@ -254,8 +275,29 @@ const initials = computed(() =>
                 </section>
 
                 <div class="ag-side">
-                    <!-- kas -->
+                    <!-- proker divisi -->
                     <section class="ag-card" style="--i: 1">
+                        <div class="ag-card-head">
+                            <h2>Program kerja divisi</h2>
+                        </div>
+                        <div class="ag-rows">
+                            <div v-for="(wp, i) in workPrograms" :key="wp.id" class="ag-row" :style="{ '--n': i }">
+                                <div class="min-w-0">
+                                    <p class="ag-row-title truncate">{{ wp.title }}</p>
+                                    <p class="ag-row-sub">
+                                        Target: {{ $formatTanggal(wp.target_date) }} • Progres {{ wp.progress ?? 0 }}%
+                                    </p>
+                                </div>
+                                <span class="ag-badge" :class="prokerStatusClass(wp.status)">
+                                    {{ prokerStatusLabel(wp.status) }}
+                                </span>
+                            </div>
+                            <p v-if="workPrograms.length === 0" class="ag-none">Belum ada program kerja divisi.</p>
+                        </div>
+                    </section>
+
+                    <!-- kas -->
+                    <section class="ag-card" style="--i: 2">
                         <div class="ag-card-head">
                             <h2>Status iuran kas pribadi</h2>
                         </div>
@@ -274,7 +316,7 @@ const initials = computed(() =>
                     </section>
 
                     <!-- absensi -->
-                    <section class="ag-card" style="--i: 2">
+                    <section class="ag-card" style="--i: 3">
                         <div class="ag-card-head">
                             <h2>Riwayat kehadiran rapat</h2>
                         </div>
@@ -567,6 +609,12 @@ const initials = computed(() =>
     flex: 1;
     min-width: 180px;
 }
+.ag-task-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
 .ag-tag {
     display: inline-block;
     padding: 3px 10px;
@@ -577,6 +625,11 @@ const initials = computed(() =>
     color: var(--wine-700);
     background: var(--wine-100);
     border-radius: 999px;
+}
+.ag-deadline {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
 }
 .ag-task h3 {
     margin: 8px 0 0;
