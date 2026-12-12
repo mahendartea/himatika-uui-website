@@ -24,6 +24,10 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+    divisionStats: {
+        type: Object,
+        default: null,
+    },
 });
 
 const page = usePage();
@@ -78,11 +82,11 @@ const divisionProfiles = {
     },
     ristek: {
         tag: 'Riset & Teknologi',
-        focus: 'Koordinasikan pelatihan teknis, workshop pemrograman/jaringan, kajian teknologi, dan delegasi proyek riset anggota.',
+        focus: 'Koordinasikan pelatihan teknis, workshop pemrograman/jaringan, kajian teknologi, dan kurasi bank karya mahasiswa.',
     },
     psdm: {
         tag: 'Pengembangan SDM',
-        focus: 'Pantau kaderisasi pengurus, pelatihan kepemimpinan, evaluasi keaktifan anggota, dan distribusi tugas pembinaan.',
+        focus: 'Pantau kaderisasi pengurus, pelatihan kepemimpinan, indeks keaktifan anggota, dan distribusi tugas pembinaan.',
     },
     humas: {
         tag: 'Hubungan Masyarakat',
@@ -124,8 +128,6 @@ const meta = (status) => statusMeta[status] ?? { label: status, cls: 'is-pending
 const progressOf = (p) => Math.min(100, Math.max(0, Number(p.progress) || 0));
 
 const initial = (name) => (name ? String(name).trim().charAt(0).toUpperCase() : '?');
-
-// ---------- angka naik pelan saat halaman dibuka ----------
 
 const shown = reactive({ total: 0, members: 0, approved: 0, tasksDone: 0 });
 let frame = null;
@@ -282,6 +284,94 @@ onUnmounted(() => {
                     <Link :href="cmsUrl.suggestions()" class="kd-tile kd-tile-alert">
                         <strong>{{ cmsStats.unreplied_suggestions }}</strong>
                         <span>Saran Belum Dibalas →</span>
+                    </Link>
+                </div>
+            </section>
+
+            <!-- Panel pintasan khusus Kadiv Ristek -->
+            <section v-if="divisionStats?.type === 'ristek'" class="kd-cms kd-in" style="--i: 5">
+                <div class="kd-cms-head">
+                    <span class="kd-cms-badge">Hak akses khusus Ristek</span>
+                    <h2>Bank Karya &amp; Repositori Mahasiswa</h2>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Link :href="safeRoute('kadiv.ristek.projects.index')" class="kd-tile">
+                        <strong>{{ divisionStats.total }}</strong>
+                        <span>Total Proyek Terdaftar →</span>
+                    </Link>
+                    <Link :href="safeRoute('kadiv.ristek.projects.index')" class="kd-tile">
+                        <strong>{{ divisionStats.curated }}</strong>
+                        <span>Karya Terkurasi →</span>
+                    </Link>
+                    <Link :href="safeRoute('kadiv.ristek.projects.index')" class="kd-tile">
+                        <strong>{{ divisionStats.featured }}</strong>
+                        <span>Karya Unggulan (Featured) →</span>
+                    </Link>
+                </div>
+            </section>
+
+            <!-- Panel pintasan khusus Kadiv PSDM -->
+            <section v-if="divisionStats?.type === 'psdm'" class="kd-cms kd-in" style="--i: 5">
+                <div class="kd-cms-head">
+                    <span class="kd-cms-badge">Hak akses khusus PSDM</span>
+                    <h2>Kaderisasi &amp; Keaktifan Pengurus</h2>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Link :href="safeRoute('kadiv.psdm.monitoring.index')" class="kd-tile">
+                        <strong>{{ divisionStats.active_members }}</strong>
+                        <span>Total Pengurus Aktif →</span>
+                    </Link>
+                    <Link :href="safeRoute('kadiv.psdm.monitoring.index')" class="kd-tile">
+                        <strong>{{ divisionStats.attendance_rate }}%</strong>
+                        <span>Rata-rata Kehadiran Rapat →</span>
+                    </Link>
+                </div>
+            </section>
+
+            <!-- Panel pintasan khusus Kadiv Humas -->
+            <section v-if="divisionStats?.type === 'humas'" class="kd-cms kd-in" style="--i: 5">
+                <div class="kd-cms-head">
+                    <span class="kd-cms-badge">Hak akses khusus Humas</span>
+                    <h2>Database Mitra &amp; Relasi Eksternal</h2>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Link :href="safeRoute('kadiv.humas.partners.index')" class="kd-tile">
+                        <strong>{{ divisionStats.total }}</strong>
+                        <span>Total Relasi Mitra →</span>
+                    </Link>
+                    <Link :href="safeRoute('kadiv.humas.partners.index')" class="kd-tile">
+                        <strong>{{ divisionStats.active }}</strong>
+                        <span>Kerja Sama Aktif →</span>
+                    </Link>
+                    <Link :href="safeRoute('kadiv.humas.partners.index')" class="kd-tile">
+                        <strong>{{ divisionStats.prospect }}</strong>
+                        <span>Dalam Penjajakan →</span>
+                    </Link>
+                </div>
+            </section>
+
+            <!-- Panel pintasan khusus Kadiv Minat & Bakat -->
+            <section v-if="divisionStats?.type === 'minbak'" class="kd-cms kd-in" style="--i: 5">
+                <div class="kd-cms-head">
+                    <span class="kd-cms-badge">Hak akses khusus Minat &amp; Bakat</span>
+                    <h2>Bank Bakat &amp; Delegasi Kompetisi</h2>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Link :href="safeRoute('kadiv.minbak.talents.index')" class="kd-tile">
+                        <strong>{{ divisionStats.total }}</strong>
+                        <span>Total Talenta Terdata →</span>
+                    </Link>
+                    <Link :href="safeRoute('kadiv.minbak.talents.index')" class="kd-tile">
+                        <strong>{{ divisionStats.ready }}</strong>
+                        <span>Siap Delegasi Lomba →</span>
+                    </Link>
+                    <Link :href="safeRoute('kadiv.minbak.talents.index')" class="kd-tile">
+                        <strong>{{ divisionStats.competing }}</strong>
+                        <span>Sedang Bertanding →</span>
                     </Link>
                 </div>
             </section>
@@ -558,7 +648,7 @@ onUnmounted(() => {
     color: var(--muted);
 }
 
-/* cms kominfo */
+/* panel pintasan divisi & cms */
 .kd-cms {
     padding: 22px;
     background: #fff;

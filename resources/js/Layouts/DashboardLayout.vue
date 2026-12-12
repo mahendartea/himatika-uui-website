@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import ProfilePhotoModal from '@/Components/ProfilePhotoModal.vue';
+import ConfirmModal from '@/Components/ConfirmModal.vue';
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
@@ -47,17 +48,30 @@ const menus = computed(() => {
         ];
     }
     if (role === 'kadiv') {
+        const slug = (user.value?.division?.slug || '').toLowerCase();
         const base = [
             { label: 'Dashboard Divisi', route: 'kadiv.dashboard' },
             { label: 'Program Kerja Divisi', route: 'kadiv.programs.index' },
         ];
-        if (user.value?.is_kominfo) {
+        if (user.value?.is_kominfo || slug === 'kominfo') {
             base.push(
                 { label: 'CMS: Berita & Info', route: 'kadiv.cms.posts.index' },
                 { label: 'CMS: Events', route: 'kadiv.cms.events.index' },
                 { label: 'CMS: Galeri', route: 'kadiv.cms.galleries.index' },
                 { label: 'CMS: Kotak Saran', route: 'kadiv.cms.suggestions.index' },
             );
+        }
+        if (slug === 'ristek') {
+            base.push({ label: 'Bank Karya & Repo', route: 'kadiv.ristek.projects.index' });
+        }
+        if (slug === 'psdm') {
+            base.push({ label: 'Monitoring Keaktifan', route: 'kadiv.psdm.monitoring.index' });
+        }
+        if (slug === 'humas') {
+            base.push({ label: 'Mitra & Relasi Eksternal', route: 'kadiv.humas.partners.index' });
+        }
+        if (slug.includes('minbak') || slug.includes('minat')) {
+            base.push({ label: 'Bank Bakat & Delegasi', route: 'kadiv.minbak.talents.index' });
         }
         return base;
     }
@@ -136,10 +150,18 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
         <!-- sidebar -->
         <aside class="dl-side" :class="{ 'is-open': open }" aria-label="Menu utama">
             <div class="dl-side-top">
-                <div class="dl-brand">
-                    <Link :href="route('welcome')" class="dl-brand-name">HIMATIKA</Link>
-                    <p>Panel {{ user?.role }}</p>
-                </div>
+                <Link :href="route('welcome')" class="dl-brand">
+                    <div class="dl-brand-logo">
+                        <img src="/images/logo-himatika.png" alt="Logo HIMATIKA" />
+                    </div>
+                    <div class="dl-brand-text">
+                        <span class="dl-brand-name">HIMATIKA</span>
+                        <p class="dl-brand-role">
+                            <span class="dl-role-dot" aria-hidden="true"></span>
+                            Panel {{ user?.role }}
+                        </p>
+                    </div>
+                </Link>
                 <button type="button" class="dl-close" aria-label="Tutup menu" @click="close">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M6 6l12 12M18 6 6 18" />
@@ -163,7 +185,7 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
             </nav>
 
             <div class="dl-user">
-                <div class="dl-user-row">
+                <div class="dl-user-card">
                     <button
                         type="button"
                         class="dl-avatar dl-avatar-btn"
@@ -237,6 +259,9 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
         <!-- modal foto profil -->
         <ProfilePhotoModal :open="photoOpen" :user="user" @close="photoOpen = false" />
 
+        <!-- modal konfirmasi global -->
+        <ConfirmModal />
+
         <!-- toast -->
         <Transition name="dl-toast">
             <div
@@ -268,8 +293,8 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
 
 <style scoped>
 .dl {
-    --wine-950: #300313;
-    --wine-900: #4b061e;
+    --wine-950: #290210;
+    --wine-900: #42051b;
     --wine-800: #5b0928;
     --wine-700: #790d35;
     --wine-600: #9b1346;
@@ -290,9 +315,11 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     width: var(--side-w);
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     color: #fff;
-    background: linear-gradient(170deg, var(--wine-950), var(--wine-800));
-    overflow-y: auto;
+    background: linear-gradient(175deg, var(--wine-900) 0%, #360316 55%, var(--wine-950) 100%);
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 14px 0 38px -26px rgba(24, 1, 9, 0.75);
     transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .dl-side::before {
@@ -303,39 +330,79 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     width: 280px;
     height: 280px;
     border-radius: 38% 62% 55% 45%;
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.04);
     animation: dlMorph 16s ease-in-out infinite;
     pointer-events: none;
 }
 .dl-side-top {
     position: relative;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    padding: 26px 22px 20px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    gap: 10px;
+    padding: 20px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
 }
-.dl-brand-name {
-    font-size: 1.35rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: #fff;
+.dl-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
     text-decoration: none;
 }
-.dl-brand p {
+.dl-brand-logo {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    padding: 6px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.dl-brand-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+.dl-brand-text {
+    min-width: 0;
+}
+.dl-brand-name {
+    display: block;
+    font-size: 1.12rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    line-height: 1.15;
+    color: #fff;
+}
+.dl-brand-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     margin: 4px 0 0;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
+    font-weight: 600;
     text-transform: capitalize;
-    color: rgba(255, 255, 255, 0.6);
+    color: #f4b6cd;
+}
+.dl-role-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
 }
 .dl-close {
     display: none;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
     color: #fff;
-    background: rgba(255, 255, 255, 0.1);
-    border: 0;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 10px;
     cursor: pointer;
 }
@@ -355,21 +422,30 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 16px 14px;
+    padding: 16px 14px 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
 }
+.dl-nav::-webkit-scrollbar {
+    display: none;
+}
+
 .dl-link {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 14px;
-    font-size: 0.88rem;
+    gap: 11px;
+    padding: 11px 14px;
+    font-size: 0.85rem;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.75);
+    color: rgba(255, 255, 255, 0.76);
     text-decoration: none;
     border-radius: 12px;
-    transition: background 0.2s, color 0.2s, transform 0.25s;
-    animation: dlSlide 0.5s calc(var(--i) * 0.06s + 0.1s) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    transition: background 0.2s, color 0.2s, transform 0.25s, box-shadow 0.25s;
+    animation: dlSlide 0.5s calc(var(--i) * 0.05s + 0.08s) cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .dl-link:hover {
     color: #fff;
@@ -377,28 +453,31 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     transform: translateX(4px);
 }
 .dl-link.is-active {
-    color: var(--wine-800);
+    color: var(--wine-900);
+    font-weight: 700;
     background: #fff;
-    box-shadow: 0 14px 24px -16px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 12px 24px -14px rgba(14, 1, 6, 0.75);
 }
 .dl-link.is-active:hover {
     transform: none;
 }
 .dl-dot {
     flex-shrink: 0;
-    width: 8px;
-    height: 8px;
-    background: rgba(255, 255, 255, 0.35);
-    border-radius: 50%;
-    transition: background 0.2s, transform 0.2s;
+    width: 6px;
+    height: 6px;
+    background: rgba(244, 182, 205, 0.45);
+    border-radius: 999px;
+    transition: all 0.22s;
 }
 .dl-link:hover .dl-dot {
     background: #fff;
-    transform: scale(1.3);
+    transform: scale(1.25);
 }
 .dl-link.is-active .dl-dot {
-    background: var(--wine-600);
-    transform: scale(1.3);
+    width: 4px;
+    height: 16px;
+    background: var(--wine-700);
+    transform: none;
 }
 .dl-link-text {
     min-width: 0;
@@ -409,22 +488,27 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
 
 .dl-user {
     position: relative;
-    padding: 18px 18px 22px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 14px 16px 18px;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(16, 1, 6, 0.26);
 }
-.dl-user-row {
+.dl-user-card {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 14px;
+    gap: 11px;
+    padding: 10px 11px;
+    margin-bottom: 10px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.09);
 }
 .dl-avatar {
     position: relative;
     flex-shrink: 0;
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 42px;
+    height: 42px;
     padding: 0;
     overflow: hidden;
     font: inherit;
@@ -433,7 +517,7 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     color: var(--wine-800);
     background: linear-gradient(135deg, #fff, var(--wine-100));
     border: 0;
-    border-radius: 14px;
+    border-radius: 12px;
 }
 .dl-avatar-sm {
     width: 38px;
@@ -453,7 +537,6 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     height: 100%;
     object-fit: cover;
 }
-/* ikon kamera muncul saat hover/fokus pada avatar sidebar */
 .dl-cam {
     position: absolute;
     inset: 0;
@@ -465,8 +548,8 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     transition: opacity 0.2s;
 }
 .dl-cam svg {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -485,22 +568,26 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
 }
 .dl-user-name {
     margin: 0;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     font-weight: 700;
+    color: #fff;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .dl-user-meta {
     margin: 2px 0 0;
-    font-size: 0.74rem;
-    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.72rem;
+    color: rgba(255, 255, 255, 0.62);
 }
 .dl-user-div {
     margin: 2px 0 0;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     font-weight: 600;
     color: #f4b6cd;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .dl-logout {
     display: flex;
@@ -508,20 +595,20 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     justify-content: center;
     gap: 8px;
     width: 100%;
-    padding: 11px;
+    padding: 10px;
     font: inherit;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    color: #fff;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 12px;
+    color: rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 11px;
     cursor: pointer;
-    transition: background 0.2s, transform 0.2s;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s;
 }
 .dl-logout svg {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -529,6 +616,7 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     stroke-linejoin: round;
 }
 .dl-logout:hover {
+    color: #fff;
     background: #c2255c;
     border-color: #c2255c;
     transform: translateY(-1px);
@@ -541,7 +629,6 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     outline-offset: 2px;
 }
 
-/* area konten */
 .dl-body {
     min-width: 0;
     margin-left: var(--side-w);
@@ -557,7 +644,7 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     align-items: center;
     gap: 14px;
     padding: 14px 32px;
-    background: rgba(251, 243, 246, 0.85);
+    background: rgba(251, 243, 246, 0.88);
     border-bottom: 1px solid #efdde5;
     backdrop-filter: blur(10px);
 }
@@ -621,7 +708,6 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     max-width: 100%;
 }
 
-/* overlay */
 .dl-overlay {
     position: fixed;
     inset: 0;
@@ -638,7 +724,6 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     opacity: 0;
 }
 
-/* toast */
 .dl-toast {
     position: fixed;
     top: 18px;
@@ -756,7 +841,6 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
     }
 }
 
-/* tablet dan HP */
 @media (max-width: 1024px) {
     .dl-side {
         transform: translateX(-100%);

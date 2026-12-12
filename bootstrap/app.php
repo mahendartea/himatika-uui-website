@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\DivisionMiddleware;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\KominfoMiddleware;
@@ -33,15 +34,16 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'password.changed' => EnsurePasswordChanged::class,
             'kominfo' => KominfoMiddleware::class,
+            'division' => DivisionMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        $exceptions->respond(function (Response $response, \Throwable $exception, Request $request) {
-            $status = $response->getStatusCode();
+        $exceptions->respond(function (Response$response, \Throwable $exception, Request$request) {
+            $status =$response->getStatusCode();
 
             if (
                 in_array($status, [403, 404, 419, 429]) ||
-                (!app()->hasDebugModeEnabled() && in_array($status, [500, 503]))
+                (! app()->hasDebugModeEnabled() && in_array($status, [500, 503]))
             ) {
                 return Inertia::render('Error', [
                     'status' => $status,

@@ -1,432 +1,375 @@
 <script setup>
-import { computed } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3'
+import { computed } from 'vue'
 
 const props = defineProps({
     status: {
         type: Number,
-        required: true,
+        default: 500,
     },
-});
+    message: {
+        type: String,
+        default: '',
+    },
+})
 
 const errorDetail = computed(() => {
-    return {
+    const map = {
         403: {
-            badge: 'AKSES DITOLAK',
-            title: 'Anda Tidak Memiliki Izin',
-            description: 'Halaman atau aksi ini dibatasi khusus untuk role pengurus tertentu di sistem HIMATIKA.',
+            label: 'Akses ditolak',
+            title: 'Kamu tidak punya akses ke halaman ini',
+            description:
+                'Akun atau peran kamu belum memiliki izin untuk membuka halaman ini. Silakan kembali ke halaman utama.',
         },
         404: {
-            badge: 'HALAMAN TIDAK DITEMUKAN',
-            title: 'Halaman yang Dicari Tidak Ada',
-            description: 'Tautan mungkin sudah dipindahkan, dihapus, atau alamat URL yang Anda masukkan keliru.',
+            label: 'Tidak ditemukan',
+            title: 'Halaman yang kamu cari tidak ada',
+            description:
+                'Alamat URL mungkin salah ketik, sudah dipindahkan, atau memang sudah dihapus.',
         },
         419: {
-            badge: 'SESI BERAKHIR',
-            title: 'Halaman Kadaluarsa',
-            description: 'Token keamanan sesi Anda telah habis. Silakan muat ulang halaman dan coba lagi.',
-        },
-        429: {
-            badge: 'TERLALU BANYAK PERMINTAAN',
-            title: 'Batas Percobaan Tercapai',
-            description: 'Sistem membatasi permintaan sementara demi keamanan. Tunggu 1 menit lalu coba kembali.',
+            label: 'Sesi habis',
+            title: 'Sesi halaman sudah berakhir',
+            description:
+                'Halaman terlalu lama tidak aktif atau token keamanan kedaluwarsa. Silakan kembali ke beranda dan coba lagi.',
         },
         500: {
-            badge: 'GANGGUAN SERVER',
-            title: 'Terjadi Kesalahan Internal',
-            description: 'Server sedang mengalami kendala teknis. Silakan coba beberapa saat lagi atau hubungi tim IT HIMATIKA.',
+            label: 'Kesalahan server',
+            title: 'Terjadi gangguan pada server',
+            description:
+                'Sistem sedang bermasalah saat memproses permintaan ini. Coba beberapa saat lagi atau kembali ke beranda.',
         },
         503: {
-            badge: 'MAINTENANCE',
-            title: 'Sistem Sedang Pemeliharaan',
-            description: 'Portal HIMATIKA sedang dalam proses pembaruan sistem. Silakan kembali sebentar lagi.',
+            label: 'Pemeliharaan',
+            title: 'Layanan sedang dalam pemeliharaan',
+            description:
+                'Kami sedang melakukan pembaruan sistem. Silakan cek kembali beberapa saat lagi.',
         },
-    }[props.status] || {
-        badge: 'ERROR SISTEM',
-        title: 'Terjadi Kesalahan',
-        description: 'Permintaan tidak dapat diproses saat ini.',
-    };
-});
+    }
 
-const digits = computed(() => String(props.status).split(''));
+    const item = map[props.status] ?? {
+        label: 'Error',
+        title: 'Permintaan gagal diproses',
+        description:
+            'Terjadi kesalahan saat membuka halaman ini. Silakan kembali ke beranda.',
+    }
 
-/* 419, 429, 500, 503: muat ulang masuk akal */
-const canReload = computed(() => [419, 429, 500, 503].includes(props.status));
+    return {
+        ...item,
+        description: props.message || item.description,
+    }
+})
 
-const goBack = () => {
-    window.history.back();
-};
-
-const reload = () => {
-    window.location.reload();
-};
+const homeHref = computed(() => {
+    try {
+        return route('home')
+    } catch {
+        return '/'
+    }
+})
 </script>
 
 <template>
-    <Head :title="`${status} - ${errorDetail.title}`" />
+    <Head :title="`${status} | HIMATIKA UUI`">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
+            rel="stylesheet"
+        >
+    </Head>
 
-    <div class="er">
-        <div class="er-shape er-shape-1"></div>
-        <div class="er-shape er-shape-2"></div>
-        <div class="er-shape er-shape-3"></div>
+    <main class="error-page">
+        <div class="error-grid-bg" aria-hidden="true"></div>
+        <div class="error-orb error-orb-top" aria-hidden="true"></div>
+        <div class="error-orb error-orb-bottom" aria-hidden="true"></div>
 
-        <main class="er-card">
-            <Link href="/" class="er-brand">
-                <img src="/images/logo-himatika.png" alt="Logo HIMATIKA" />
-                <span>HIMATIKA</span>
-            </Link>
+        <div class="error-wrap">
+            <header class="error-header">
+                <Link :href="homeHref" class="error-brand">
+                    <img src="/images/logo-uui.png" alt="Logo UUI">
+                    <img src="/images/logo-himatika.png" alt="Logo HIMATIKA">
+                    <div>
+                        <strong>HIMATIKA</strong>
+                        <span>Informatika UUI</span>
+                    </div>
+                </Link>
 
-            <span class="er-badge">{{ errorDetail.badge }}</span>
+                <span class="error-status-text">HTTP {{ status }}</span>
+            </header>
 
-            <h1 class="er-code" :aria-label="`Kode error ${status}`">
-                <span
-                    v-for="(d, i) in digits"
-                    :key="i"
-                    class="er-digit"
-                    :style="{ '--i': i }"
-                    aria-hidden="true"
-                >
-                    {{ d }}
-                </span>
-            </h1>
+            <section class="error-body" aria-labelledby="error-title">
+                <div class="error-copy">
+                    <p class="error-kicker">{{ errorDetail.label }}</p>
+                    <h1 id="error-title">{{ errorDetail.title }}</h1>
+                    <p class="error-text">{{ errorDetail.description }}</p>
 
-            <h2>{{ errorDetail.title }}</h2>
-            <p class="er-desc">{{ errorDetail.description }}</p>
+                    <div class="error-actions">
+                        <Link :href="homeHref" class="btn-main">
+                            Kembali ke beranda
+                        </Link>
+                    </div>
+                </div>
 
-            <div class="er-actions">
-                <button type="button" class="er-btn er-btn-ghost" @click="goBack">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M19 12H5M11 6l-6 6 6 6" />
-                    </svg>
-                    Kembali
-                </button>
-                <button v-if="canReload" type="button" class="er-btn er-btn-ghost" @click="reload">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M20 12a8 8 0 1 1-2.5-5.8" />
-                        <path d="M20 4v5h-5" />
-                    </svg>
-                    Muat ulang
-                </button>
-                <Link href="/" class="er-btn er-btn-solid">Ke Beranda HIMATIKA</Link>
-            </div>
-        </main>
+                <div class="error-code-panel" aria-hidden="true">
+                    <span>{{ status }}</span>
+                </div>
+            </section>
 
-        <p class="er-foot">HIMATIKA • Universitas Ubudiyah Indonesia</p>
-    </div>
+            <footer class="error-footer">
+                <span>© 2026 HIMATIKA UUI</span>
+                <span>Informatika UUI</span>
+            </footer>
+        </div>
+    </main>
 </template>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
-.er {
-    --wine-950: #300313;
-    --wine-900: #4b061e;
-    --wine-800: #5b0928;
-    --wine-700: #790d35;
-    --wine-600: #9b1346;
-    --wine-100: #f7dde8;
+.error-page {
     position: relative;
-    overflow: hidden;
+    isolation: isolate;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
     min-height: 100vh;
-    padding: 28px 20px;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-    color: var(--wine-900);
-    background: linear-gradient(135deg, var(--wine-950), var(--wine-800) 60%, #790d35);
-}
-
-/* bentuk latar */
-.er-shape {
-    position: absolute;
-    pointer-events: none;
-    background: rgba(255, 255, 255, 0.06);
-}
-.er-shape-1 {
-    top: -140px;
-    left: -120px;
-    width: 440px;
-    height: 440px;
-    border-radius: 38% 62% 55% 45%;
-    animation: erMorph 16s ease-in-out infinite;
-}
-.er-shape-2 {
-    right: -110px;
-    bottom: -150px;
-    width: 480px;
-    height: 480px;
-    border-radius: 58% 42% 40% 60%;
-    animation: erMorph 20s ease-in-out infinite reverse;
-}
-.er-shape-3 {
-    top: 18%;
-    right: 12%;
-    width: 120px;
-    height: 120px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.05);
-    animation: erFloat 7s ease-in-out infinite;
-}
-
-/* kartu */
-.er-card {
-    position: relative;
-    z-index: 1;
-    width: min(520px, 100%);
-    padding: 38px 36px 40px;
-    text-align: center;
-    background: rgba(255, 250, 253, 0.97);
-    border-radius: 30px;
-    box-shadow: 0 50px 90px -30px rgba(0, 0, 0, 0.6);
-    animation: erCard 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-.er-card > * {
-    animation: erUp 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-.er-card > :nth-child(1) {
-    animation-delay: 0.15s;
-}
-.er-card > :nth-child(2) {
-    animation-delay: 0.25s;
-}
-.er-card > :nth-child(4) {
-    animation-delay: 0.6s;
-}
-.er-card > :nth-child(5) {
-    animation-delay: 0.7s;
-}
-.er-card > :nth-child(6) {
-    animation-delay: 0.8s;
-}
-
-.er-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 20px;
-    font-family: 'Playfair Display', Georgia, serif;
-    font-size: 1.15rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--wine-800);
-    text-decoration: none;
-}
-.er-brand img {
-    height: 36px;
-    width: auto;
-    object-fit: contain;
-    transition: transform 0.4s;
-}
-.er-brand:hover img {
-    transform: rotate(-6deg) scale(1.08);
-}
-
-.er-badge {
-    display: inline-block;
-    padding: 7px 16px;
-    font-size: 0.7rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: var(--wine-700);
-    background: var(--wine-100);
-    border: 1px solid #e8c0d1;
-    border-radius: 999px;
-}
-
-.er-code {
-    display: flex;
-    justify-content: center;
-    gap: 4px;
-    margin: 14px 0 6px;
-    font-family: 'Playfair Display', Georgia, serif;
-    font-size: clamp(5rem, 22vw, 8rem);
-    font-weight: 700;
-    line-height: 1;
-}
-.er-digit {
-    display: inline-block;
-    color: transparent;
-    background: linear-gradient(160deg, var(--wine-900), var(--wine-600) 70%, #d6336c);
-    -webkit-background-clip: text;
-    background-clip: text;
-    animation: erDigit 0.8s calc(var(--i) * 0.12s + 0.3s) cubic-bezier(0.2, 0.9, 0.3, 1.3) both,
-        erBob 4s calc(var(--i) * 0.4s + 1.4s) ease-in-out infinite;
-}
-
-.er-card h2 {
-    margin: 0 0 10px;
-    font-size: clamp(1.15rem, 3vw, 1.4rem);
-    font-weight: 800;
-    color: var(--wine-900);
-}
-.er-desc {
-    max-width: 400px;
-    margin: 0 auto 28px;
-    font-size: 0.9rem;
-    line-height: 1.7;
-    color: #7d6571;
-}
-
-.er-actions {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-.er-btn {
-    position: relative;
+    min-height: 100svh;
+    padding: 40px 5%;
     overflow: hidden;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    height: 46px;
-    padding: 0 22px;
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 700;
-    text-decoration: none;
-    border: 0;
-    border-radius: 14px;
-    cursor: pointer;
-    transition: transform 0.2s, box-shadow 0.2s, background 0.2s, color 0.2s;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    color: #ffffff;
+    background: linear-gradient(150deg, #340315 0%, #5b0928 52%, #290210 100%);
 }
-.er-btn svg {
-    width: 17px;
-    height: 17px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: transform 0.25s;
-}
-.er-btn:hover {
-    transform: translateY(-2px);
-}
-.er-btn-ghost {
-    color: var(--wine-800);
-    background: #f7eef2;
-    border: 1px solid #ecd2de;
-}
-.er-btn-ghost:hover {
-    background: var(--wine-100);
-}
-.er-btn-ghost:first-child:hover svg {
-    transform: translateX(-3px);
-}
-.er-btn-solid {
-    color: #fff;
-    background: linear-gradient(135deg, var(--wine-800), var(--wine-600));
-    box-shadow: 0 14px 26px -14px rgba(121, 13, 53, 0.9);
-}
-.er-btn-solid::after {
-    content: '';
+
+.error-grid-bg {
     position: absolute;
     inset: 0;
-    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
-    transform: translateX(-120%);
-}
-.er-btn-solid:hover {
-    box-shadow: 0 20px 30px -14px rgba(121, 13, 53, 1);
-}
-.er-btn-solid:hover::after {
-    transform: translateX(120%);
-    transition: transform 0.7s;
-}
-.er-btn:focus-visible,
-.er-brand:focus-visible {
-    outline: 3px solid rgba(155, 19, 70, 0.45);
-    outline-offset: 3px;
+    z-index: -2;
+    pointer-events: none;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 75% at 50% 50%, #000 15%, transparent 85%);
+    mask-image: radial-gradient(ellipse 80% 75% at 50% 50%, #000 15%, transparent 85%);
 }
 
-.er-foot {
-    position: relative;
-    z-index: 1;
-    margin: 24px 0 0;
-    font-size: 0.76rem;
-    color: rgba(255, 255, 255, 0.6);
-    animation: erUp 0.7s 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+.error-orb {
+    position: absolute;
+    z-index: -1;
+    width: 480px;
+    height: 480px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(231, 169, 195, 0.16), transparent 70%);
 }
 
-@keyframes erCard {
-    from {
-        opacity: 0;
-        transform: translateY(30px) scale(0.96);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+.error-orb-top {
+    top: -160px;
+    right: -120px;
 }
-@keyframes erUp {
-    from {
-        opacity: 0;
-        transform: translateY(18px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+
+.error-orb-bottom {
+    bottom: -180px;
+    left: -140px;
 }
-@keyframes erDigit {
-    from {
-        opacity: 0;
-        transform: translateY(40px) scale(0.6) rotate(-8deg);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+
+.error-wrap {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 1040px;
+    min-height: min(600px, 82vh);
 }
-@keyframes erBob {
-    0%,
-    100% {
-        transform: translateY(0);
-    }
-    50% {
-        transform: translateY(-6px);
-    }
+
+.error-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
 }
-@keyframes erMorph {
-    0%,
-    100% {
-        border-radius: 38% 62% 55% 45%;
-        transform: rotate(0);
-    }
-    50% {
-        border-radius: 58% 42% 40% 60%;
-        transform: rotate(16deg) translate(16px, -14px);
-    }
+
+.error-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    color: #ffffff;
+    text-decoration: none;
 }
-@keyframes erFloat {
-    0%,
-    100% {
-        transform: translateY(0);
+
+.error-brand img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+}
+
+.error-brand div {
+    display: flex;
+    flex-direction: column;
+}
+
+.error-brand strong {
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 1.8px;
+    line-height: 1.1;
+}
+
+.error-brand span {
+    margin-top: 3px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.error-status-text {
+    padding: 6px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #f5dce7;
+    font-variant-numeric: tabular-nums;
+}
+
+.error-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(240px, 0.7fr);
+    align-items: center;
+    gap: 48px;
+    padding: 48px 0;
+}
+
+.error-kicker {
+    margin: 0 0 12px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #e7a9c3;
+}
+
+.error-copy h1 {
+    margin: 0;
+    font-size: clamp(28px, 3.6vw, 44px);
+    font-weight: 800;
+    line-height: 1.16;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+}
+
+.error-text {
+    max-width: 52ch;
+    margin: 16px 0 0;
+    font-size: 15px;
+    line-height: 1.75;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
+}
+
+.btn-main {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 11px 24px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    color: #340315;
+    background: #f5dce7;
+    border: 1px solid #f5dce7;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+    transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-main:hover {
+    transform: translateY(-2px);
+    background: #ffffff;
+    border-color: #ffffff;
+}
+
+.error-code-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 230px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 24px 60px rgba(18, 1, 7, 0.35);
+}
+
+.error-code-panel span {
+    font-size: clamp(68px, 8vw, 108px);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+}
+
+.error-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 18px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+@media (max-width: 820px) {
+    .error-wrap {
+        min-height: auto;
     }
-    50% {
-        transform: translateY(-22px);
+
+    .error-body {
+        grid-template-columns: 1fr;
+        gap: 28px;
+        padding: 32px 0;
+    }
+
+    .error-code-panel {
+        order: -1;
+        min-height: 150px;
     }
 }
 
 @media (max-width: 520px) {
-    .er-card {
-        padding: 30px 22px 32px;
-        border-radius: 26px;
+    .error-page {
+        padding: 24px 5%;
     }
-    .er-btn {
+
+    .error-brand img {
+        width: 32px;
+        height: 32px;
+    }
+
+    .error-brand strong {
+        font-size: 14px;
+    }
+
+    .btn-main {
         width: 100%;
     }
-}
 
-@media (prefers-reduced-motion: reduce) {
-    .er *,
-    .er-foot {
-        animation: none !important;
-        transition: none !important;
+    .error-footer {
+        flex-direction: column;
+        text-align: center;
     }
 }
 </style>

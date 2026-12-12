@@ -220,7 +220,41 @@ const handleHeroPointer = (event) => {
     })
 }
 
-// ---------- reveal & section observers ----------
+// ---------- interactive logo badge (About section) ----------
+
+const logoBadgeEl = ref(null)
+const logoFlipped = ref(false)
+
+const handleLogoMove = (event) => {
+    if (reduceMotion || (event.pointerType && event.pointerType !== 'mouse')) return
+    const el = logoBadgeEl.value
+    if (!el) return
+
+    const rect = el.getBoundingClientRect()
+    const x = (event.clientX - rect.left) / rect.width
+    const y = (event.clientY - rect.top) / rect.height
+
+    el.style.setProperty('--rx', `${((y - 0.5) * -22).toFixed(2)}deg`)
+    el.style.setProperty('--ry', `${((x - 0.5) * 22).toFixed(2)}deg`)
+    el.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`)
+    el.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`)
+}
+
+const resetLogoMove = () => {
+    const el = logoBadgeEl.value
+    if (!el) return
+    el.style.setProperty('--rx', '0deg')
+    el.style.setProperty('--ry', '0deg')
+    el.style.setProperty('--gx', '50%')
+    el.style.setProperty('--gy', '50%')
+}
+
+const triggerLogoSpin = () => {
+    if (reduceMotion) return
+    logoFlipped.value = !logoFlipped.value
+}
+
+// ---------- reveal & section observers (animasi berulang saat scroll atas/bawah) ----------
 
 let revealObserver = null
 let sectionObserver = null
@@ -228,7 +262,7 @@ let sectionObserver = null
 const observeReveal = () => {
     if (!revealObserver) return
 
-    document.querySelectorAll('.reveal:not(.is-visible)').forEach((el) => {
+    document.querySelectorAll('.reveal').forEach((el) => {
         if (el.dataset.observed === 'true') return
         el.dataset.observed = 'true'
         revealObserver.observe(el)
@@ -249,6 +283,7 @@ const stats = computed(() => [
 
 const shownStats = ref([0, 0, 0, 0])
 let statsPlayed = false
+let statsFrame = null
 
 const playStats = () => {
     if (statsPlayed) return
@@ -262,16 +297,19 @@ const playStats = () => {
     }
 
     const start = performance.now()
-    const duration = 1600
+    const duration = 1200
 
     const tick = (now) => {
+        if (!statsPlayed) return
         const t = Math.min(1, (now - start) / duration)
         const eased = 1 - Math.pow(1 - t, 4)
         shownStats.value = targets.map((v) => Math.round(v * eased))
-        if (t < 1) window.requestAnimationFrame(tick)
+        if (t < 1) {
+            statsFrame = window.requestAnimationFrame(tick)
+        }
     }
 
-    window.requestAnimationFrame(tick)
+    statsFrame = window.requestAnimationFrame(tick)
 }
 
 // ---------- divisions tabs ----------
@@ -464,13 +502,16 @@ onMounted(async () => {
     revealObserver = new IntersectionObserver(
         (entries) => {
             entries.forEach((entry) => {
-                if (!entry.isIntersecting) return
-                entry.target.classList.add('is-visible')
-                if (entry.target.dataset.counter) playStats()
-                revealObserver.unobserve(entry.target)
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible')
+                    if (entry.target.dataset.counter) playStats()
+                } else {
+                    entry.target.classList.remove('is-visible')
+                    if (entry.target.dataset.counter) statsPlayed = false
+                }
             })
         },
-        { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
+        { threshold: 0.08, rootMargin: '0px 0px -20px 0px' },
     )
 
     sectionObserver = new IntersectionObserver(
@@ -506,6 +547,7 @@ onUnmounted(() => {
     if (toastTimer) window.clearTimeout(toastTimer)
     if (scrollFrame !== null) window.cancelAnimationFrame(scrollFrame)
     if (pointerFrame !== null) window.cancelAnimationFrame(pointerFrame)
+    if (statsFrame !== null) window.cancelAnimationFrame(statsFrame)
 
     document.body.style.overflow = ''
 })
@@ -526,24 +568,15 @@ onUnmounted(() => {
             <span :style="{ transform: `scaleX(${progress})` }"></span>
         </div>
 
-        <!-- HERO -->
-        <section id="home" ref="heroEl" class="hero" @pointermove="handleHeroPointer">
+        <!-- 1. HERO (BURGUNDY + FOTO KAMPUS) -->
+        <section id="home" ref="heroEl" class="hero bg-burgundy" @pointermove="handleHeroPointer">
             <div ref="parallaxEl" class="campus-parallax">
                 <div class="campus-background"></div>
             </div>
             <div class="campus-overlay"></div>
             <div class="burgundy-shape"></div>
             <div class="burgundy-inner-shape"></div>
-
-            <!-- Lapisan dekoratif hero -->
-            <div class="hero-grid" aria-hidden="true"></div>
-
-            <div class="hero-rings" aria-hidden="true">
-                <span class="ring ring-1"></span>
-                <span class="ring ring-2"></span>
-                <span class="ring ring-3"><i class="ring-dot"></i></span>
-            </div>
-
+            <div class="burgundy-pattern" aria-hidden="true"></div>
             <div class="hero-spotlight" aria-hidden="true"></div>
             <div class="hero-grain" aria-hidden="true"></div>
 
@@ -563,7 +596,6 @@ onUnmounted(() => {
                 <Link v-if="authUser" :href="route(`${authUser.role}.dashboard`)" class="header-action">
                     Dashboard
                 </Link>
-                <Link v-else :href="route('login')" class="header-action">Login pengurus</Link>
             </header>
 
             <div class="hero-content">
@@ -573,15 +605,20 @@ onUnmounted(() => {
                         Website resmi himpunan
                     </p>
 
-                    <h1 aria-label="HIMATIKA">
-                        <span
-                            v-for="(letter, index) in heroLetters"
-                            :key="index"
-                            class="hero-letter"
-                            :style="{ '--i': index }"
-                            aria-hidden="true"
-                        >{{ letter }}</span>
-                    </h1>
+                    <div class="hero-title-wrap reveal">
+                        <h1 class="hero-wipe-title" aria-label="HIMATIKA">
+                            <span class="wipe-highlight" aria-hidden="true"></span>
+                            <span class="wipe-text">
+                                <span
+                                    v-for="(letter, index) in heroLetters"
+                                    :key="index"
+                                    class="hero-letter"
+                                    :style="{ '--i': index }"
+                                    aria-hidden="true"
+                                >{{ letter }}</span>
+                            </span>
+                        </h1>
+                    </div>
 
                     <h2>
                         Himpunan Mahasiswa Informatika
@@ -616,7 +653,12 @@ onUnmounted(() => {
 
         <!-- FLOATING NAVBAR -->
         <Transition name="navbar">
-            <nav v-if="scrolled" class="floating-navbar" aria-label="Navigasi utama">
+            <nav
+                v-if="scrolled"
+                class="floating-navbar"
+                :class="{ 'has-auth': Boolean(authUser) }"
+                aria-label="Navigasi utama"
+            >
                 <button type="button" class="floating-brand" aria-label="Kembali ke atas" @click="backToTop">
                     <img src="/images/logo-uui.png" alt="">
                     <img src="/images/logo-himatika.png" alt="">
@@ -640,7 +682,6 @@ onUnmounted(() => {
                     <Link v-if="authUser" :href="route(`${authUser.role}.dashboard`)" class="floating-login">
                         Dashboard
                     </Link>
-                    <Link v-else :href="route('login')" class="floating-login">Login</Link>
 
                     <button
                         type="button"
@@ -648,7 +689,7 @@ onUnmounted(() => {
                         :class="{ open: menuOpen }"
                         :aria-expanded="menuOpen"
                         aria-controls="mobile-menu"
-                        aria-label="Buka menu"
+                        :aria-label="menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'"
                         @click="menuOpen = !menuOpen"
                     >
                         <span></span>
@@ -665,7 +706,8 @@ onUnmounted(() => {
                                 :class="{ active: activeSection === link.id }"
                                 @click="scrollToSection(link.id)"
                             >
-                                {{ link.label }}
+                                <span>{{ link.label }}</span>
+                                <span class="mobile-item-arrow" aria-hidden="true">›</span>
                             </button>
                         </li>
                     </ul>
@@ -673,8 +715,8 @@ onUnmounted(() => {
             </nav>
         </Transition>
 
-        <!-- TENTANG -->
-        <section id="about" class="section about-section">
+        <!-- 2. TENTANG (PUTIH) -->
+        <section id="about" class="section bg-white about-section">
             <div class="section-container">
                 <div class="section-heading reveal">
                     <h2>Tentang HIMATIKA</h2>
@@ -683,9 +725,21 @@ onUnmounted(() => {
 
                 <div class="about-grid">
                     <div class="about-visual reveal">
-                        <div class="logo-3d">
+                        <button
+                            ref="logoBadgeEl"
+                            type="button"
+                            class="about-logo-badge"
+                            :class="{ 'is-flipped': logoFlipped }"
+                            aria-label="Logo HIMATIKA UUI"
+                            title="Arahkan kursor atau klik logo"
+                            @pointermove="handleLogoMove"
+                            @pointerleave="resetLogoMove"
+                            @click="triggerLogoSpin"
+                        >
+                            <span class="badge-orbit" aria-hidden="true"></span>
+                            <span class="badge-sheen" aria-hidden="true"></span>
                             <img src="/images/logo-himatika.png" alt="Logo HIMATIKA">
-                        </div>
+                        </button>
                     </div>
 
                     <div class="about-content reveal" style="--d: 120ms">
@@ -706,10 +760,21 @@ onUnmounted(() => {
             </div>
         </section>
 
-        <!-- INFORMASI -->
-        <section id="information" class="section information-section">
+        <!-- 3. INFORMASI (BURGUNDY + FOTO LATAR PENGURUS) -->
+        <section id="information" class="section bg-burgundy information-section">
+            <img
+                src="/images/tentang-himatika.jpg"
+                alt=""
+                aria-hidden="true"
+                class="section-bg-photo"
+                loading="lazy"
+                @error="$event.target.style.display = 'none'"
+            >
+            <div class="burgundy-photo-overlay" aria-hidden="true"></div>
+            <div class="burgundy-pattern" aria-hidden="true"></div>
+
             <div class="section-container">
-                <div class="section-heading reveal">
+                <div class="section-heading on-burgundy reveal">
                     <h2>Informasi dan Berita</h2>
                     <p>Kabar dan pengumuman terbaru dari HIMATIKA.</p>
                 </div>
@@ -719,7 +784,7 @@ onUnmounted(() => {
                         v-for="(post, index) in postList"
                         :key="post.id"
                         class="information-card reveal"
-                        :style="{ '--d': `${(index % 3) * 100}ms` }"
+                        :style="{ '--d': `${(index % 3) * 90}ms` }"
                     >
                         <div class="information-image">
                             <img
@@ -743,12 +808,12 @@ onUnmounted(() => {
                     </article>
                 </div>
 
-                <p v-else class="empty-state reveal">Belum ada berita atau pengumuman yang dipublikasikan.</p>
+                <p v-else class="empty-state on-dark reveal">Belum ada berita atau pengumuman yang dipublikasikan.</p>
             </div>
         </section>
 
-        <!-- PENGURUS -->
-        <section id="member" class="section member-section">
+        <!-- 4. PENGURUS (PUTIH) -->
+        <section id="member" class="section bg-white member-section">
             <div class="section-container">
                 <div class="section-heading reveal">
                     <h2>Struktur Kepengurusan</h2>
@@ -761,7 +826,7 @@ onUnmounted(() => {
                         :key="leader.id ?? index"
                         class="member-card tilt reveal"
                         :class="{ 'member-card-featured': leader.isKetua }"
-                        :style="{ '--d': `${index * 90}ms` }"
+                        :style="{ '--d': `${index * 80}ms` }"
                         @pointermove="handleTilt"
                         @pointerleave="resetTilt"
                     >
@@ -816,7 +881,7 @@ onUnmounted(() => {
                                     v-for="(person, index) in activeDivision.users"
                                     :key="person.id"
                                     class="person-card tilt"
-                                    :style="{ '--d': `${index * 70}ms` }"
+                                    :style="{ '--d': `${index * 60}ms` }"
                                     @pointermove="handleTilt"
                                     @pointerleave="resetTilt"
                                 >
@@ -829,17 +894,20 @@ onUnmounted(() => {
                                 </article>
                             </TransitionGroup>
 
-                            <p v-else class="empty-state on-dark">Belum ada anggota terdaftar di divisi ini.</p>
+                            <p v-else class="empty-state reveal">Belum ada anggota terdaftar di divisi ini.</p>
                         </div>
                     </Transition>
                 </template>
             </div>
         </section>
 
-        <!-- AGENDA -->
-        <section id="events" class="section events-section">
+        <!-- 5. AGENDA (BURGUNDY + LATAR GRID & CAHAYA) -->
+        <section id="events" class="section bg-burgundy events-section">
+            <div class="burgundy-pattern" aria-hidden="true"></div>
+            <div class="burgundy-glow-orb" aria-hidden="true"></div>
+
             <div class="section-container">
-                <div class="section-heading reveal">
+                <div class="section-heading on-burgundy reveal">
                     <h2>Agenda dan Kegiatan</h2>
                     <p>Kegiatan HIMATIKA yang akan datang dan yang sudah berjalan.</p>
                 </div>
@@ -887,7 +955,7 @@ onUnmounted(() => {
                         v-for="(event, index) in eventList"
                         :key="event.id"
                         class="event-card reveal"
-                        :style="{ '--d': `${(index % 4) * 80}ms` }"
+                        :style="{ '--d': `${(index % 4) * 70}ms` }"
                     >
                         <div v-if="event.parts" class="event-badge">
                             <strong>{{ event.parts.day }}</strong>
@@ -913,12 +981,12 @@ onUnmounted(() => {
                     </article>
                 </div>
 
-                <p v-else class="empty-state reveal">Belum ada agenda dalam waktu dekat.</p>
+                <p v-else class="empty-state on-dark reveal">Belum ada agenda dalam waktu dekat.</p>
             </div>
         </section>
 
-        <!-- GALERI -->
-        <section id="galeri" class="section gallery-section">
+        <!-- 6. GALERI (PUTIH) -->
+        <section id="galeri" class="section bg-white gallery-section">
             <div class="section-container">
                 <div class="section-heading reveal">
                     <h2>Galeri Kegiatan</h2>
@@ -966,10 +1034,13 @@ onUnmounted(() => {
             </div>
         </section>
 
-        <!-- KOTAK SARAN -->
-        <section id="kotak-saran" class="section suggestion-section">
+        <!-- 7. KOTAK SARAN (BURGUNDY + LATAR PATTERN) -->
+        <section id="kotak-saran" class="section bg-burgundy suggestion-section">
+            <div class="burgundy-pattern" aria-hidden="true"></div>
+            <div class="burgundy-glow-orb orb-left" aria-hidden="true"></div>
+
             <div class="section-container">
-                <div class="section-heading reveal">
+                <div class="section-heading on-burgundy reveal">
                     <h2>Kotak Saran dan Aspirasi</h2>
                     <p>Sampaikan kritik, saran, atau aspirasi tanpa perlu login. Nama dan NIM boleh dikosongkan.</p>
                 </div>
@@ -1085,7 +1156,7 @@ onUnmounted(() => {
             </div>
         </section>
 
-        <!-- FOOTER -->
+        <!-- 8. FOOTER (PUTIH PENUTUP SELANG-SELING) -->
         <footer id="contact" class="main-footer">
             <div class="footer-glow-line"></div>
 
@@ -1225,12 +1296,79 @@ button { cursor: pointer; }
 .landing-page {
     overflow: clip;
     color: var(--text-dark);
-    background: #fffafd;
+    background: #ffffff;
 }
 
 :focus-visible {
     outline: 2px solid var(--burgundy-light);
     outline-offset: 3px;
+}
+
+/* ---------- POLA LATAR BURGUNDY & PUTIH ---------- */
+
+.bg-white {
+    color: var(--text-dark);
+    background: #ffffff;
+}
+
+.bg-burgundy {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: white;
+    background: linear-gradient(155deg, #4b061e 0%, #6d0d31 55%, #3a0317 100%);
+}
+
+.burgundy-pattern {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 75% at 50% 45%, #000 10%, transparent 82%);
+    mask-image: radial-gradient(ellipse 80% 75% at 50% 45%, #000 10%, transparent 82%);
+}
+
+.burgundy-glow-orb {
+    position: absolute;
+    top: -120px;
+    right: -120px;
+    z-index: -1;
+    width: 460px;
+    height: 460px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(231, 169, 195, 0.16), transparent 68%);
+}
+
+.burgundy-glow-orb.orb-left {
+    top: auto;
+    bottom: -140px;
+    right: auto;
+    left: -120px;
+}
+
+.section-bg-photo {
+    position: absolute;
+    inset: -8px;
+    z-index: -2;
+    width: calc(100% + 16px);
+    height: calc(100% + 16px);
+    object-fit: cover;
+    object-position: center;
+    filter: blur(2.5px);
+    transform: scale(1.02);
+}
+
+.burgundy-photo-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(135deg, rgba(42, 3, 18, 0.72), rgba(75, 6, 30, 0.64));
 }
 
 /* ---------- SCROLL PROGRESS ---------- */
@@ -1250,7 +1388,6 @@ button { cursor: pointer; }
     transform-origin: left;
     transform: scaleX(0);
 }
-
 
 .btn {
     position: relative;
@@ -1339,14 +1476,10 @@ button { cursor: pointer; }
     inset: 0;
     z-index: -5;
     background:
-        linear-gradient(90deg, rgba(45,3,19,.76), rgba(65,5,29,.54), rgba(42,4,20,.4)),
-        linear-gradient(0deg, rgba(35,2,15,.62), transparent 60%);
+        linear-gradient(90deg, rgba(45,3,19,.78), rgba(65,5,29,.56), rgba(42,4,20,.42)),
+        linear-gradient(0deg, rgba(35,2,15,.65), transparent 60%);
 }
 
-/* Bentuk burgundy miring di kanan.
-   Elemen sengaja dibuat lebih besar dari hero (atas, bawah, kanan)
-   supaya saat animasi bergeser tidak ada celah dan selalu full atas-bawah.
-   Bagian yang keluar hero dipotong oleh overflow: hidden di .hero. */
 .burgundy-shape {
     position: absolute;
     inset: -30px -60px -30px 0;
@@ -1365,25 +1498,11 @@ button { cursor: pointer; }
     animation: shapeDrift 18s ease-in-out infinite alternate-reverse;
 }
 
-.hero-grid {
-    position: absolute;
-    inset: 0;
-    z-index: -2;
-    pointer-events: none;
-    background-image:
-        linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
-    background-size: 72px 72px;
-    -webkit-mask-image: radial-gradient(ellipse 72% 68% at 28% 48%, #000 0%, transparent 78%);
-    mask-image: radial-gradient(ellipse 72% 68% at 28% 48%, #000 0%, transparent 78%);
-    animation: gridFade 1.8s ease .3s both, gridDrift 48s linear infinite;
-}
-
 .hero-spotlight {
     position: absolute;
     top: 0;
     left: 0;
-    z-index: -2;
+    z-index: -1;
     width: 640px;
     height: 640px;
     margin: -320px 0 0 -320px;
@@ -1454,7 +1573,6 @@ button { cursor: pointer; }
     transform: translateY(-2px);
 }
 
-/* Konten hero rata kiri, sejajar dengan logo di header (padding 6%) */
 .hero-content {
     width: 100%;
     max-width: none;
@@ -1462,7 +1580,7 @@ button { cursor: pointer; }
     padding: 50px 6% 65px;
 }
 
-.hero-copy { max-width: 860px; }
+.hero-copy { max-width: 920px; }
 
 .hero-eyebrow {
     display: flex;
@@ -1485,24 +1603,68 @@ button { cursor: pointer; }
     animation: lineGrow 1.1s var(--ease) .35s both;
 }
 
-.hero-copy h1 {
-    display: flex;
-    /* margin-left negatif mengoreksi ruang kosong di sisi kiri huruf "H" besar */
-    margin: 0 0 18px -.04em;
-    padding-bottom: .08em;
-    overflow: hidden;
-    font-size: clamp(60px, 10vw, 145px);
+/* ---------- HERO HIGHLIGHTER WIPE (RAPI & PRESISI) ---------- */
+
+.hero-title-wrap {
+    margin: 0 0 22px;
+}
+
+.hero-wipe-title {
+    position: relative;
+    display: inline-block;
+    margin: 0;
+    padding: 0.04em 0.08em 0.1em 0.02em;
+    isolation: isolate;
+    font-size: clamp(58px, 10vw, 142px);
     font-weight: 900;
-    line-height: .95;
-    letter-spacing: -.045em;
-    color: #fff8fb;
-    text-shadow: 0 10px 40px rgba(30,0,12,.25);
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+    color: #ffffff;
+}
+
+.wipe-highlight {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0.06em;
+    height: 0.34em;
+    z-index: -1;
+    border-radius: 0.08em;
+    background: linear-gradient(
+        90deg,
+        #a72c5b 0%,
+        #790d35 68%,
+        rgba(121, 13, 53, 0.35) 100%
+    );
+    box-shadow: 0 8px 24px rgba(32, 2, 13, 0.38);
+    clip-path: inset(0 100% 0 0 round 0.08em);
+    transition: clip-path 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+}
+
+.hero-title-wrap.is-visible .wipe-highlight {
+    clip-path: inset(0 0% 0 0 round 0.08em);
+}
+
+.wipe-text {
+    position: relative;
+    display: inline-flex;
+    align-items: baseline;
+    overflow: hidden;
+    text-shadow: 0 8px 26px rgba(20, 0, 8, 0.36);
 }
 
 .hero-letter {
     display: inline-block;
-    animation: letterRise 1s var(--ease) both;
-    animation-delay: calc(var(--i) * 70ms + 200ms);
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(0.22em);
+    transition:
+        clip-path 0.55s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 45ms + 140ms),
+        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 45ms + 140ms);
+}
+
+.hero-title-wrap.is-visible .hero-letter {
+    clip-path: inset(0 0 0% 0);
+    transform: translateY(0);
 }
 
 .hero-copy h2 {
@@ -1511,7 +1673,7 @@ button { cursor: pointer; }
     font-weight: 700;
     line-height: 1.35;
     color: rgba(255,255,255,.94);
-    animation: heroReveal .9s var(--ease) .85s both;
+    animation: heroReveal .9s var(--ease) .65s both;
 }
 
 .hero-lead {
@@ -1520,7 +1682,7 @@ button { cursor: pointer; }
     color: rgba(255,255,255,.76);
     font-size: 16px;
     line-height: 1.75;
-    animation: heroReveal .9s var(--ease) 1s both;
+    animation: heroReveal .9s var(--ease) .8s both;
 }
 
 .hero-actions {
@@ -1528,7 +1690,7 @@ button { cursor: pointer; }
     flex-wrap: wrap;
     gap: 14px;
     margin-top: 34px;
-    animation: heroReveal .9s var(--ease) 1.15s both;
+    animation: heroReveal .9s var(--ease) .95s both;
 }
 
 .landing-footer {
@@ -1540,7 +1702,7 @@ button { cursor: pointer; }
     border-top: 1px solid rgba(255,255,255,.18);
     color: rgba(255,255,255,.7);
     font-size: 12px;
-    animation: heroReveal .9s var(--ease) 1.4s both;
+    animation: heroReveal .9s var(--ease) 1.1s both;
 }
 
 .scroll-cue {
@@ -1579,7 +1741,7 @@ button { cursor: pointer; }
     animation: scrollCue 2.4s var(--ease) infinite;
 }
 
-/* ---------- NAVBAR ---------- */
+/* ---------- NAVBAR & SIDEBAR MENU (TANPA TOMBOL LOGIN) ---------- */
 
 .floating-navbar {
     position: fixed;
@@ -1589,13 +1751,13 @@ button { cursor: pointer; }
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    width: min(94%, 1140px);
-    min-height: 72px;
+    gap: 18px;
+    width: min(94%, 1080px);
+    min-height: 68px;
     padding: 10px 18px 10px 22px;
-    border: 1px solid rgba(255,255,255,.17);
+    border: 1px solid rgba(255,255,255,.18);
     border-radius: 20px;
-    background: rgba(65,5,29,.82);
+    background: rgba(65,5,29,.84);
     backdrop-filter: blur(22px);
     -webkit-backdrop-filter: blur(22px);
     box-shadow: 0 15px 50px rgba(30,0,12,.25);
@@ -1610,44 +1772,51 @@ button { cursor: pointer; }
     border: 0;
     color: white;
     background: transparent;
+    flex-shrink: 0;
 }
 
-.floating-brand img { width: 38px; height: 38px; object-fit: contain; transition: transform .5s var(--ease); }
+.floating-brand img { width: 36px; height: 36px; object-fit: contain; transition: transform .5s var(--ease); }
 .floating-brand:hover img:first-child { transform: rotate(-8deg) scale(1.08); }
 .floating-brand:hover img:nth-child(2) { transform: rotate(8deg) scale(1.08); }
 
 .floating-brand span {
     margin-left: 4px;
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 900;
     letter-spacing: 2px;
 }
 
 .nav-links {
     display: flex;
-    gap: 2px;
-    margin: 0;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 0 auto;
     padding: 0;
     list-style: none;
 }
 
+.floating-navbar.has-auth .nav-links {
+    margin-left: 0;
+}
+
 .nav-links button {
     position: relative;
-    padding: 9px 13px;
+    padding: 9px 14px;
     border: 0;
-    border-radius: 9px;
-    color: rgba(255,255,255,.78);
+    border-radius: 10px;
+    color: rgba(255,255,255,.8);
     background: transparent;
     font-size: 13px;
     font-weight: 600;
+    white-space: nowrap;
     transition: color .25s, background .25s;
 }
 
 .nav-links button::after {
     content: '';
     position: absolute;
-    left: 13px;
-    right: 13px;
+    left: 14px;
+    right: 14px;
     bottom: 4px;
     height: 2px;
     border-radius: 2px;
@@ -1658,21 +1827,22 @@ button { cursor: pointer; }
 }
 
 .nav-links button:hover { color: white; background: rgba(255,255,255,.08); }
-.nav-links button.active { color: white; }
+.nav-links button.active { color: white; background: rgba(255,255,255,.1); }
 .nav-links button.active::after { transform: scaleX(1); }
 
 .nav-actions {
     display: flex;
     align-items: center;
     gap: 10px;
+    flex-shrink: 0;
 }
 
 .floating-login {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    padding: 10px 22px;
-    border: 1px solid rgba(255,255,255,.2);
+    min-height: 42px;
+    padding: 9px 20px;
+    border: 1px solid rgba(255,255,255,.22);
     border-radius: 11px;
     color: white;
     background: linear-gradient(120deg, #941b4b, #500720);
@@ -1700,17 +1870,25 @@ button { cursor: pointer; }
     display: none;
     flex-direction: column;
     justify-content: center;
+    align-items: center;
     gap: 5px;
-    width: 44px;
-    height: 44px;
-    padding: 0 12px;
-    border: 1px solid rgba(255,255,255,.2);
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid rgba(255,255,255,.22);
     border-radius: 11px;
-    background: rgba(255,255,255,.06);
+    background: rgba(255,255,255,.07);
+    transition: background .25s, border-color .25s;
+}
+
+.menu-toggle:hover {
+    background: rgba(255,255,255,.14);
+    border-color: rgba(255,255,255,.38);
 }
 
 .menu-toggle span {
     display: block;
+    width: 18px;
     height: 2px;
     border-radius: 2px;
     background: white;
@@ -1727,31 +1905,36 @@ button { cursor: pointer; }
     left: 0;
     right: 0;
     display: none;
+    flex-direction: column;
+    gap: 4px;
     margin: 0;
     padding: 10px;
     list-style: none;
-    border: 1px solid rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.18);
     border-radius: 18px;
     background: rgba(48,3,19,.96);
     backdrop-filter: blur(22px);
-    box-shadow: 0 22px 60px rgba(25,0,10,.4);
+    box-shadow: 0 22px 60px rgba(25,0,10,.45);
     transform-origin: top center;
 }
 
 .mobile-menu li {
-    animation: menuItem .5s var(--ease) both;
-    animation-delay: calc(var(--i) * 45ms + 60ms);
+    animation: menuItem .45s var(--ease) both;
+    animation-delay: calc(var(--i) * 40ms + 50ms);
 }
 
 .mobile-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     width: 100%;
-    padding: 14px 16px;
+    padding: 13px 16px;
     border: 0;
     border-radius: 11px;
-    color: rgba(255,255,255,.85);
+    color: rgba(255,255,255,.86);
     background: transparent;
     text-align: left;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
     transition: background .25s, color .25s, padding .3s var(--ease);
 }
@@ -1759,8 +1942,15 @@ button { cursor: pointer; }
 .mobile-menu button:hover,
 .mobile-menu button.active {
     color: white;
-    background: rgba(255,255,255,.1);
-    padding-left: 22px;
+    background: rgba(255,255,255,.12);
+    padding-left: 20px;
+}
+
+.mobile-item-arrow {
+    color: var(--pink-soft);
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1;
 }
 
 .navbar-enter-active,
@@ -1830,12 +2020,16 @@ button { cursor: pointer; }
     line-height: 1.7;
 }
 
+.section-heading.on-burgundy h2 { color: white; }
+.section-heading.on-burgundy p { color: rgba(255, 255, 255, 0.8); }
+.section-heading.on-burgundy h2::after { background: linear-gradient(90deg, var(--pink-soft), white); }
+
 .reveal {
     opacity: 0;
-    translate: 0 35px;
+    translate: 0 32px;
     transition:
-        opacity .8s ease var(--d, 0ms),
-        translate .8s var(--ease) var(--d, 0ms),
+        opacity .75s ease var(--d, 0ms),
+        translate .75s var(--ease) var(--d, 0ms),
         transform .3s ease,
         border-color .3s,
         background-color .3s,
@@ -1858,53 +2052,117 @@ button { cursor: pointer; }
 }
 
 .empty-state.on-dark {
-    border-color: rgba(255,255,255,.22);
-    color: rgba(255,255,255,.7);
+    border-color: rgba(255,255,255,.28);
+    color: rgba(255,255,255,.85);
+    background: rgba(255,255,255,.04);
 }
 
 .tilt {
     --glow-x: 50%;
     --glow-y: 50%;
-    --glow: rgba(231,169,195,.16);
+    --glow: rgba(167,44,91,.1);
     background-image: radial-gradient(circle at var(--glow-x) var(--glow-y), var(--glow), transparent 46%);
     will-change: transform;
 }
 
-.about-section { background: #fffafd; }
+/* ---------- TENTANG (PUTIH) ---------- */
 
 .about-grid {
     display: grid;
-    grid-template-columns: 1fr 1.1fr;
+    grid-template-columns: auto 1fr;
     align-items: center;
-    gap: 80px;
+    gap: 56px;
+    max-width: 960px;
+    margin: 0 auto;
 }
 
 .about-visual {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.about-logo-badge {
+    --rx: 0deg;
+    --ry: 0deg;
+    --gx: 50%;
+    --gy: 50%;
+
+    position: relative;
     display: grid;
     place-items: center;
-    min-height: 400px;
+    width: 148px;
+    height: 148px;
+    padding: 18px;
     overflow: hidden;
-    border: 1px solid #efdce5;
-    border-radius: 30px;
-    background: linear-gradient(145deg, #fff, #f8eaf0);
+    border: 1px solid #ecd3df;
+    border-radius: 32px;
+    background: linear-gradient(145deg, #ffffff, #fdf3f7);
+    box-shadow:
+        0 20px 44px rgba(75, 6, 30, 0.09),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transform-style: preserve-3d;
+    transform: perspective(600px) rotateX(var(--rx)) rotateY(var(--ry));
+    transition:
+        transform 0.25s var(--ease),
+        border-color 0.3s,
+        box-shadow 0.3s;
+    animation: badgeFloat 5s ease-in-out infinite;
 }
 
-.logo-3d {
-    display: grid;
-    place-items: center;
-    width: 200px;
-    height: 200px;
-    border: 1px solid rgba(121,13,53,.15);
-    border-radius: 45px;
-    background: rgba(255,255,255,.75);
-    box-shadow: 0 30px 70px rgba(75,6,30,.14);
-    animation: logoFloat 5s ease-in-out infinite;
+.about-logo-badge:hover {
+    animation-play-state: paused;
+    border-color: var(--burgundy-light);
+    box-shadow:
+        0 24px 50px rgba(75, 6, 30, 0.14),
+        0 0 26px rgba(167, 44, 91, 0.15);
 }
 
-.logo-3d img { width: 150px; height: 150px; object-fit: contain; }
+.about-logo-badge:active {
+    transform: perspective(600px) rotateX(var(--rx)) rotateY(var(--ry)) scale(0.94);
+}
+
+.about-logo-badge img {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 14px rgba(75, 6, 30, 0.15));
+    transition: transform 0.7s var(--ease);
+}
+
+.about-logo-badge:hover img { transform: scale(1.08); }
+.about-logo-badge.is-flipped img { transform: rotateY(360deg) scale(1.08); }
+
+.badge-orbit {
+    position: absolute;
+    inset: 10px;
+    border: 1px dashed rgba(121, 13, 53, 0.22);
+    border-radius: 24px;
+    pointer-events: none;
+    animation: badgeOrbitSpin 16s linear infinite;
+}
+
+.badge-sheen {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background: radial-gradient(
+        circle at var(--gx) var(--gy),
+        rgba(255, 255, 255, 0.75),
+        transparent 62%
+    );
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.about-logo-badge:hover .badge-sheen { opacity: 1; }
 
 .about-content h3 {
     margin: 0 0 18px;
+    color: var(--text-dark);
     font-size: clamp(28px, 3.6vw, 40px);
     line-height: 1.2;
     letter-spacing: -.03em;
@@ -1915,7 +2173,7 @@ button { cursor: pointer; }
     margin: 0;
     color: var(--muted);
     font-size: 16px;
-    line-height: 1.8;
+    line-height: 1.85;
 }
 
 .stats {
@@ -1923,20 +2181,21 @@ button { cursor: pointer; }
     grid-template-columns: repeat(4, 1fr);
     margin-top: 70px;
     overflow: hidden;
-    border: 1px solid #efdce5;
+    border: 1px solid #ecd3df;
     border-radius: 20px;
     background: white;
+    box-shadow: 0 14px 36px rgba(75, 6, 30, 0.05);
 }
 
 .stat {
     padding: 30px 20px;
     text-align: center;
-    border-right: 1px solid #f3e3ea;
+    border-right: 1px solid #f2e2ea;
     transition: background .3s;
 }
 
 .stat:last-child { border-right: 0; }
-.stat:hover { background: #fdf3f7; }
+.stat:hover { background: #fdf5f8; }
 
 .stat strong {
     display: block;
@@ -1955,7 +2214,7 @@ button { cursor: pointer; }
     font-weight: 600;
 }
 
-.information-section { background: white; }
+/* ---------- INFORMASI (BURGUNDY + FOTO LATAR) ---------- */
 
 .information-grid {
     display: grid;
@@ -1967,9 +2226,11 @@ button { cursor: pointer; }
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid #f0dfe7;
+    border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 18px;
+    color: var(--text-dark);
     background: white;
+    box-shadow: 0 18px 40px rgba(20, 0, 9, 0.28);
 }
 
 .information-image {
@@ -1996,8 +2257,8 @@ button { cursor: pointer; }
 
 .information-card:hover {
     transform: translateY(-6px);
-    border-color: #e3bfd0;
-    box-shadow: 0 20px 45px rgba(75,6,30,.1);
+    border-color: var(--pink-soft);
+    box-shadow: 0 24px 50px rgba(20, 0, 9, 0.38);
 }
 
 .information-card:hover .information-image img:not(.information-fallback) { transform: scale(1.07); }
@@ -2048,19 +2309,13 @@ button { cursor: pointer; }
     -webkit-box-orient: vertical;
 }
 
-.member-section {
-    color: white;
-    background: linear-gradient(135deg, #360416, #6b1036);
-}
-
-.member-section .section-heading h2 { color: white; }
-.member-section .section-heading p { color: rgba(255,255,255,.72); }
-.member-section .section-heading h2::after { background: linear-gradient(90deg, var(--pink-soft), white); }
+/* ---------- PENGURUS (PUTIH) ---------- */
 
 .leader-grid {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    align-items: center;
     gap: 18px;
 }
 
@@ -2070,36 +2325,34 @@ button { cursor: pointer; }
     flex-direction: column;
     align-items: center;
     padding: 28px 16px 24px;
-    border: 1px solid rgba(255,255,255,.17);
+    border: 1px solid #eed6e2;
     border-radius: 18px;
     text-align: center;
-    background-color: rgba(255,255,255,.06);
+    background-color: #fffafd;
     transform-style: preserve-3d;
 }
 
 .member-card:hover {
-    border-color: rgba(231,169,195,.45);
-    background-color: rgba(255,255,255,.1);
-    box-shadow: 0 22px 50px rgba(20,0,9,.3);
+    border-color: var(--burgundy-light);
+    background-color: white;
+    box-shadow: 0 20px 44px rgba(75, 6, 30, 0.1);
 }
-
-/* Ketua himpunan: di tengah dan sedikit lebih menonjol */
-.leader-grid { align-items: center; }
 
 .member-card-featured {
     flex-basis: calc(28% - 14px);
-    padding: 42px 18px 36px;
-    border-color: rgba(231,169,195,.5);
-    background-color: rgba(255,255,255,.12);
-    box-shadow: 0 28px 60px rgba(20,0,9,.35), inset 0 1px 0 rgba(255,255,255,.18);
+    padding: 40px 18px 34px;
+    border-color: var(--burgundy);
+    background-color: #fdf2f6;
+    box-shadow: 0 24px 52px rgba(75, 6, 30, 0.12);
 }
 
 .member-card-featured .member-avatar {
     width: 108px;
     height: 108px;
     font-size: 38px;
-    border-color: rgba(255,255,255,.5);
-    box-shadow: 0 0 0 6px rgba(231,169,195,.14);
+    color: white;
+    border-color: var(--burgundy);
+    box-shadow: 0 0 0 6px rgba(121, 13, 53, 0.12);
 }
 
 .member-card-featured .member-position { font-size: 14px; }
@@ -2112,8 +2365,9 @@ button { cursor: pointer; }
     height: 88px;
     margin-bottom: 16px;
     overflow: hidden;
-    border: 1px solid rgba(255,255,255,.3);
+    border: 1px solid #e2bfd0;
     border-radius: 50%;
+    color: white;
     background: linear-gradient(145deg, #a72c5b, #4b061e);
     font-size: 30px;
     font-weight: 900;
@@ -2124,19 +2378,21 @@ button { cursor: pointer; }
 .member-card:hover .member-avatar { transform: scale(1.07); }
 
 .member-position {
-    color: var(--pink-soft);
+    color: var(--burgundy);
     font-size: 13px;
     font-weight: 700;
 }
 
 .member-card h3 {
     margin: 10px 0 0;
+    color: var(--text-dark);
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .member-subheading {
     margin: 70px 0 26px;
+    color: var(--text-dark);
     font-size: clamp(24px, 3.5vw, 32px);
     letter-spacing: -.02em;
     text-align: center;
@@ -2152,24 +2408,24 @@ button { cursor: pointer; }
 
 .division-tabs button {
     padding: 10px 20px;
-    border: 1px solid rgba(255,255,255,.22);
+    border: 1px solid #e6c7d6;
     border-radius: 999px;
-    color: rgba(255,255,255,.82);
-    background: rgba(255,255,255,.05);
+    color: var(--burgundy);
+    background: #fffafd;
     font-size: 14px;
     font-weight: 600;
     transition: color .25s, background .25s, border-color .25s, transform .3s var(--ease);
 }
 
 .division-tabs button:hover {
-    border-color: rgba(255,255,255,.5);
+    border-color: var(--burgundy);
     transform: translateY(-2px);
 }
 
 .division-tabs button.active {
     border-color: transparent;
-    color: var(--burgundy-dark);
-    background: var(--pink);
+    color: white;
+    background: var(--burgundy);
 }
 
 .division-tabs button:focus-visible { outline-color: var(--pink); }
@@ -2179,7 +2435,7 @@ button { cursor: pointer; }
 .division-description {
     max-width: 62ch;
     margin: 0 auto 30px;
-    color: rgba(255,255,255,.72);
+    color: var(--muted);
     text-align: center;
     font-size: 15px;
     line-height: 1.75;
@@ -2196,15 +2452,16 @@ button { cursor: pointer; }
     align-items: center;
     gap: 14px;
     padding: 18px;
-    border: 1px solid rgba(255,255,255,.16);
+    border: 1px solid #eed6e2;
     border-radius: 16px;
-    background-color: rgba(255,255,255,.06);
+    background-color: #fffafd;
     transition: transform .25s ease, border-color .3s, background-color .3s, box-shadow .3s;
 }
 
 .person-card:hover {
-    border-color: rgba(231,169,195,.4);
-    background-color: rgba(255,255,255,.1);
+    border-color: var(--burgundy-light);
+    background-color: white;
+    box-shadow: 0 12px 28px rgba(75, 6, 30, 0.08);
 }
 
 .person-avatar {
@@ -2213,19 +2470,20 @@ button { cursor: pointer; }
     flex: 0 0 48px;
     width: 48px;
     height: 48px;
-    border: 1px solid rgba(255,255,255,.25);
+    border: 1px solid #e2bfd0;
     border-radius: 50%;
+    color: white;
     background: linear-gradient(145deg, #a72c5b, #4b061e);
     font-size: 18px;
     font-weight: 800;
 }
 
-.person-card strong { display: block; font-size: 15px; font-weight: 700; }
+.person-card strong { display: block; color: var(--text-dark); font-size: 15px; font-weight: 700; }
 
 .person-card span {
     display: block;
     margin-top: 3px;
-    color: var(--pink-soft);
+    color: var(--burgundy);
     font-size: 13px;
     font-weight: 600;
 }
@@ -2233,7 +2491,7 @@ button { cursor: pointer; }
 .person-card small {
     display: block;
     margin-top: 5px;
-    color: rgba(255,255,255,.55);
+    color: var(--muted);
     font-size: 12px;
 }
 
@@ -2249,7 +2507,7 @@ button { cursor: pointer; }
 
 .people-enter-from { opacity: 0; translate: 0 24px; }
 
-.events-section { background: #fffafd; }
+/* ---------- AGENDA (BURGUNDY) ---------- */
 
 .event-feature {
     display: flex;
@@ -2258,14 +2516,16 @@ button { cursor: pointer; }
     justify-content: space-between;
     gap: 32px;
     padding: 45px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 24px;
     color: white;
-    background: linear-gradient(120deg, #360416, #790d35);
-    box-shadow: 0 25px 60px rgba(75,6,30,.15);
+    background: rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 25px 60px rgba(20, 0, 9, 0.28);
 }
 
 .feature-label {
-    color: #eab4ca;
+    color: var(--pink-soft);
     font-size: 14px;
     font-weight: 700;
 }
@@ -2281,14 +2541,14 @@ button { cursor: pointer; }
 .event-feature-content p {
     max-width: 60ch;
     margin: 0;
-    color: rgba(255,255,255,.78);
+    color: rgba(255,255,255,.82);
     font-size: 15px;
     line-height: 1.7;
 }
 
 .event-feature-content .feature-location {
     margin-top: 10px;
-    color: #eab4ca;
+    color: var(--pink-soft);
     font-weight: 600;
 }
 
@@ -2312,7 +2572,7 @@ button { cursor: pointer; }
     align-items: center;
     min-width: 84px;
     padding: 16px 12px;
-    border: 1px solid rgba(255,255,255,.2);
+    border: 1px solid rgba(255,255,255,.22);
     border-radius: 14px;
     background: rgba(255,255,255,.08);
 }
@@ -2324,7 +2584,7 @@ button { cursor: pointer; }
 
 .countdown span {
     margin-top: 4px;
-    color: #eab4ca;
+    color: var(--pink-soft);
     font-size: 12px;
 }
 
@@ -2339,15 +2599,16 @@ button { cursor: pointer; }
     align-items: center;
     gap: 22px;
     padding: 22px 24px;
-    border: 1px solid #efdae4;
+    border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 16px;
+    color: var(--text-dark);
     background: white;
 }
 
 .event-card:hover {
-    border-color: #bd7895;
+    border-color: var(--pink-soft);
     transform: translateX(6px);
-    box-shadow: 0 14px 34px rgba(75,6,30,.08);
+    box-shadow: 0 14px 34px rgba(20, 0, 9, 0.24);
 }
 
 .event-badge {
@@ -2390,7 +2651,7 @@ button { cursor: pointer; }
     display: -webkit-box;
     overflow: hidden;
     -webkit-line-clamp: 2;
-    line-clamp: 2;  
+    line-clamp: 2;
     -webkit-box-orient: vertical;
 }
 
@@ -2412,7 +2673,7 @@ button { cursor: pointer; }
     background: var(--burgundy);
 }
 
-.gallery-section { background: #f9f0f4; }
+/* ---------- GALERI (PUTIH) ---------- */
 
 .gallery-filters {
     display: flex;
@@ -2427,7 +2688,7 @@ button { cursor: pointer; }
     border: 1px solid #e9cbd9;
     border-radius: 30px;
     color: var(--burgundy);
-    background: white;
+    background: #fffafd;
     font-size: 14px;
     font-weight: 600;
     transition: color .25s, background .25s, transform .3s var(--ease);
@@ -2509,7 +2770,7 @@ button { cursor: pointer; }
 .gallery-item:focus-visible .gallery-overlay strong,
 .gallery-item:focus-visible .gallery-overlay small { transform: none; }
 
-.suggestion-section { background: white; }
+/* ---------- KOTAK SARAN (BURGUNDY) ---------- */
 
 .suggestion-layout {
     display: grid;
@@ -2525,9 +2786,11 @@ button { cursor: pointer; }
     flex-direction: column;
     gap: 20px;
     padding: 34px;
-    border: 1px solid #efd7e2;
+    border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 24px;
-    background: #fffafd;
+    color: var(--text-dark);
+    background: white;
+    box-shadow: 0 22px 50px rgba(20, 0, 9, 0.25);
 }
 
 .form-row {
@@ -2553,7 +2816,7 @@ button { cursor: pointer; }
     border-radius: 11px;
     outline: none;
     color: var(--text-dark);
-    background: white;
+    background: #fffafd;
     font-size: 14px;
     transition: border-color .25s, box-shadow .25s;
 }
@@ -2566,6 +2829,7 @@ button { cursor: pointer; }
 .form-field input:focus,
 .form-field textarea:focus {
     border-color: var(--burgundy-light);
+    background: white;
     box-shadow: 0 0 0 4px rgba(167,44,91,.12);
 }
 
@@ -2629,9 +2893,11 @@ button { cursor: pointer; }
     display: flex;
     flex-direction: column;
     padding: 30px;
-    border: 1px solid #efd7e2;
+    border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 24px;
+    color: var(--text-dark);
     background: white;
+    box-shadow: 0 22px 50px rgba(20, 0, 9, 0.25);
 }
 
 .answers h3 { margin: 0 0 20px; font-size: 20px; letter-spacing: -.02em; }
@@ -2715,14 +2981,15 @@ button { cursor: pointer; }
 .answer-enter-from,
 .answer-leave-to { opacity: 0; translate: 0 14px; }
 
-/* ---------- FOOTER ---------- */
+/* ---------- FOOTER (PUTIH PENUTUP) ---------- */
 
 .main-footer {
     position: relative;
     padding: 90px 6% 0;
     overflow: hidden;
-    color: white;
-    background: linear-gradient(180deg, #34051a 0%, #25020f 45%, #1b010b 100%);
+    color: var(--text-dark);
+    background: linear-gradient(180deg, #ffffff 0%, #fdf4f8 100%);
+    border-top: 1px solid #f0dde6;
 }
 
 .footer-glow-line {
@@ -2730,7 +2997,7 @@ button { cursor: pointer; }
     inset: 0 0 auto;
     height: 2px;
     overflow: hidden;
-    background: linear-gradient(90deg, transparent, rgba(167,44,91,.7), transparent);
+    background: linear-gradient(90deg, transparent, rgba(121,13,53,.35), transparent);
 }
 
 .footer-glow-line::after {
@@ -2738,7 +3005,7 @@ button { cursor: pointer; }
     position: absolute;
     inset: 0;
     width: 30%;
-    background: linear-gradient(90deg, transparent, #f5dce7, transparent);
+    background: linear-gradient(90deg, transparent, var(--burgundy-light), transparent);
     animation: lineSweep 5s ease-in-out infinite;
 }
 
@@ -2777,6 +3044,7 @@ button { cursor: pointer; }
 
 .footer-brand h2 {
     margin: 22px 0 12px;
+    color: var(--burgundy);
     font-size: 28px;
     font-weight: 900;
     letter-spacing: .12em;
@@ -2785,7 +3053,7 @@ button { cursor: pointer; }
 .footer-brand p {
     max-width: 44ch;
     margin: 0;
-    color: rgba(255,255,255,.72);
+    color: var(--muted);
     font-size: 14px;
     line-height: 1.75;
 }
@@ -2796,12 +3064,12 @@ button { cursor: pointer; }
     align-items: center;
     width: 100%;
     padding-top: 40px;
-    border-top: 1px solid rgba(255,255,255,.1);
+    border-top: 1px solid #eed6e2;
 }
 
 .footer-social h3 {
     margin: 0 0 20px;
-    color: var(--pink-soft);
+    color: var(--burgundy);
     font-size: 13px;
     font-weight: 700;
     letter-spacing: .18em;
@@ -2826,10 +3094,10 @@ button { cursor: pointer; }
     min-width: 170px;
     min-height: 48px;
     padding: 12px 24px;
-    border: 1px solid rgba(255,255,255,.2);
+    border: 1px solid #e3bfd0;
     border-radius: 999px;
-    color: white;
-    background: rgba(255,255,255,.06);
+    color: var(--burgundy);
+    background: white;
     text-decoration: none;
     font-size: 14px;
     font-weight: 700;
@@ -2838,9 +3106,9 @@ button { cursor: pointer; }
 
 .social-link:hover {
     border-color: transparent;
-    color: var(--burgundy-dark);
-    background: var(--pink);
-    box-shadow: 0 14px 32px rgba(0,0,0,.28);
+    color: white;
+    background: var(--burgundy);
+    box-shadow: 0 14px 32px rgba(75, 6, 30, 0.2);
     transform: translateY(-3px);
 }
 
@@ -2850,7 +3118,7 @@ button { cursor: pointer; }
 .footer-wordmark {
     margin: 0 0 -.14em;
     overflow: hidden;
-    background: linear-gradient(180deg, rgba(231,169,195,.3) 0%, rgba(167,44,91,.08) 65%, transparent 100%);
+    background: linear-gradient(180deg, rgba(121,13,53,.14) 0%, rgba(167,44,91,.04) 65%, transparent 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -2876,17 +3144,17 @@ button { cursor: pointer; }
     justify-content: space-between;
     gap: 20px;
     padding: 22px 0 26px;
-    border-top: 1px solid rgba(255,255,255,.12);
-    color: rgba(255,255,255,.55);
+    border-top: 1px solid #eed6e2;
+    color: var(--muted);
     font-size: 13px;
 }
 
 .footer-bottom button {
     padding: 8px 16px;
-    border: 1px solid rgba(255,255,255,.18);
+    border: 1px solid #e3bfd0;
     border-radius: 999px;
-    color: var(--pink-soft);
-    background: transparent;
+    color: var(--burgundy);
+    background: white;
     font-size: 12px;
     font-weight: 700;
     transition: color .25s, background .25s, border-color .25s, transform .3s var(--ease);
@@ -2894,15 +3162,9 @@ button { cursor: pointer; }
 
 .footer-bottom button:hover {
     border-color: transparent;
-    color: var(--burgundy-dark);
-    background: var(--pink);
+    color: white;
+    background: var(--burgundy);
     transform: translateY(-2px);
-}
-
-
-@keyframes lineSweep {
-    from { transform: translateX(-100%); }
-    to { transform: translateX(450%); }
 }
 
 /* ---------- LIGHTBOX ---------- */
@@ -2985,6 +3247,11 @@ button { cursor: pointer; }
 
 /* ---------- ANIMASI ---------- */
 
+@keyframes lineSweep {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(450%); }
+}
+
 @keyframes heroReveal {
     from { opacity: 0; transform: translateY(25px); }
     to { opacity: 1; transform: translateY(0); }
@@ -2995,32 +3262,9 @@ button { cursor: pointer; }
     to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes letterRise {
-    from { opacity: 0; transform: translateY(105%) rotate(4deg); }
-    to { opacity: 1; transform: translateY(0) rotate(0); }
-}
-
 @keyframes lineGrow {
     from { transform: scaleX(0); }
     to { transform: scaleX(1); }
-}
-
-@keyframes gridFade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-@keyframes gridDrift {
-    to { background-position: 72px 72px; }
-}
-
-@keyframes ringFade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-@keyframes ringSpin {
-    to { transform: rotate(360deg); }
 }
 
 @keyframes scrollCue {
@@ -3033,9 +3277,13 @@ button { cursor: pointer; }
     to { opacity: 1; transform: translateX(0); }
 }
 
-@keyframes logoFloat {
-    0%, 100% { transform: translateY(0) rotateY(-8deg); }
-    50% { transform: translateY(-12px) rotateY(8deg); }
+@keyframes badgeFloat {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -6px; }
+}
+
+@keyframes badgeOrbitSpin {
+    to { transform: rotate(360deg); }
 }
 
 @keyframes campusZoom {
@@ -3043,7 +3291,6 @@ button { cursor: pointer; }
     to { transform: scale(1.1); }
 }
 
-/* Geser horizontal saja, tidak naik/turun, supaya bentuk tetap full atas-bawah */
 @keyframes shapeDrift {
     from { translate: 0 0; }
     to { translate: 18px 0; }
@@ -3057,30 +3304,19 @@ button { cursor: pointer; }
     75% { transform: translateX(4px); }
 }
 
-@keyframes pop {
-    from { transform: scale(0); }
-    to { transform: scale(1); }
-}
-
-@keyframes timer {
-    from { transform: scaleX(1); }
-    to { transform: scaleX(0); }
-}
-
 /* ---------- RESPONSIVE ---------- */
 
 @media (max-width: 1000px) {
     .nav-links { display: none; }
     .menu-toggle { display: flex; }
-    .mobile-menu { display: block; }
+    .mobile-menu { display: flex; }
     .suggestion-layout.has-answers { grid-template-columns: minmax(0, 720px); }
     .gallery-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
 @media (max-width: 900px) {
-    /* di layar sempit ketua tampil paling atas */
     .member-card-featured { order: -1; flex-basis: 100%; }
-    .about-grid { gap: 40px; }
+    .about-grid { gap: 36px; }
     .member-card { flex-basis: calc(50% - 10px); }
     .information-grid { grid-template-columns: repeat(2, 1fr); }
 }
@@ -3098,36 +3334,43 @@ button { cursor: pointer; }
     .hero-content { padding: 45px 6% 55px; }
     .hero-eyebrow { gap: 10px; margin-bottom: 18px; font-size: 11px; letter-spacing: .16em; }
     .eyebrow-line { flex-basis: 32px; }
-    .hero-copy h1 { font-size: clamp(46px, 14vw, 85px); letter-spacing: -.05em; }
+    .hero-wipe-title {
+        font-size: clamp(46px, 14vw, 84px);
+        letter-spacing: -0.045em;
+    }
     .hero-copy h2 { font-size: clamp(18px, 5vw, 26px); }
     .hero-actions .btn { flex: 1 1 100%; }
     .landing-footer { padding: 16px 6%; }
 
-    .hero-grid { background-size: 56px 56px; }
-    .hero-rings { right: -58%; width: 115vw; opacity: .7; }
-
     .floating-navbar {
         top: 10px;
         width: 94%;
-        min-height: 62px;
-        padding: 8px 10px;
+        min-height: 58px;
+        padding: 7px 10px 7px 14px;
         border-radius: 15px;
     }
 
-    .floating-brand { gap: 5px; }
-    .floating-brand img { width: 29px; height: 29px; }
-    .floating-brand span { margin-left: 3px; font-size: 14px; letter-spacing: 1px; }
-    .floating-login { min-height: 40px; padding: 10px 14px; font-size: 12px; }
-    .menu-toggle { width: 40px; height: 40px; }
+    .floating-brand { gap: 6px; }
+    .floating-brand img { width: 28px; height: 28px; }
+    .floating-brand span { margin-left: 2px; font-size: 14px; letter-spacing: 1.2px; }
+    .floating-login { min-height: 38px; padding: 8px 14px; font-size: 12px; }
+    .menu-toggle { width: 38px; height: 38px; }
 
     .about-grid,
     .information-grid,
     .form-row { grid-template-columns: 1fr; }
-    .about-visual { min-height: 300px; }
+
+    .about-grid { text-align: center; gap: 28px; }
+    .about-logo-badge {
+        width: 116px;
+        height: 116px;
+        padding: 14px;
+        border-radius: 26px;
+    }
 
     .stats { grid-template-columns: repeat(2, 1fr); }
     .stat:nth-child(2) { border-right: 0; }
-    .stat:nth-child(-n + 2) { border-bottom: 1px solid #f3e3ea; }
+    .stat:nth-child(-n + 2) { border-bottom: 1px solid #f2e2ea; }
 
     .gallery-grid { grid-template-columns: 1fr 1fr; grid-auto-rows: 170px; gap: 10px; }
     .gallery-item:nth-child(7n + 5) { grid-column: span 1; }
@@ -3140,7 +3383,7 @@ button { cursor: pointer; }
     .event-card { align-items: flex-start; flex-wrap: wrap; gap: 14px; }
     .event-card:hover { transform: none; }
 
-   .suggestion-layout,
+    .suggestion-layout,
     .suggestion-layout.has-answers { grid-template-columns: minmax(0, 1fr); gap: 20px; }
     .suggestion-form,
     .answers { padding: 24px 18px; border-radius: 20px; }
@@ -3158,14 +3401,12 @@ button { cursor: pointer; }
 
     .gallery-lightbox { gap: 10px; padding: 15px; }
     .lightbox-arrow { width: 36px; height: 36px; font-size: 24px; }
-    .back-to-top { right: 16px; bottom: 16px; }
-    .toast { top: 84px; right: 16px; }
 }
 
 @media (max-width: 420px) {
     .member-card { flex-basis: 100%; }
     .gallery-item { grid-column: span 1 !important; grid-row: span 1 !important; }
-    .floating-brand span { font-size: 12px; }
+    .floating-brand span { font-size: 13px; }
     .countdown strong { font-size: 19px; }
 }
 
@@ -3175,7 +3416,7 @@ button { cursor: pointer; }
     .member-card:active,
     .person-card:active {
         transform: scale(.97);
-        border-color: rgba(231,169,195,.5);
+        border-color: var(--burgundy-light);
     }
 }
 
@@ -3195,6 +3436,15 @@ button { cursor: pointer; }
     .reveal {
         opacity: 1;
         translate: 0 0;
+    }
+
+    .wipe-highlight {
+        clip-path: inset(0 0% 0 0 round 0.08em);
+    }
+
+    .hero-letter {
+        clip-path: inset(0 0 0% 0);
+        transform: none;
     }
 
     .section-heading h2::after { width: 64px; }
