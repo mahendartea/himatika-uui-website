@@ -71,7 +71,7 @@ Sistem memisahkan hak akses ke dalam **6 role terisolasi**:
 
 | Role | Dashboard Prefix | Tanggung Jawab & Hak Akses |
 | :--- | :--- | :--- |
-| **Super Admin** | `/superadmin` | Mengelola master divisi dan seluruh akun pengurus (tambah akun, edit data/pergantian periode, reset password baku, aktif/nonaktifkan akun, serta hapus permanen). |
+| **Super Admin** | `/superadmin` | Mengelola master divisi dan seluruh akun pengurus (tambah akun, edit data/pergantian periode, reset sandi acak unik, aktif/nonaktifkan akun, serta hapus permanen). |
 | **Kahim** | `/kahim` | Memantau ringkasan eksekutif organisasi, memberikan keputusan persetujuan (**ACC / Revisi / Tolak**) terhadap program kerja divisi, serta mendelegasikan tugas langsung ke Kadiv/Anggota. |
 | **Wakahim** | `/wakahim` | Backup persetujuan program kerja dan memantau rekap evaluasi keaktifan pengurus (jumlah kehadiran rapat dan penyelesaian tugas). |
 | **Sekben** | `/sekben` | Gabungan peran **Sekretaris & Bendahara**: mengelola jadwal & absensi rapat, notulensi, arsip dokumen (PDF/DOCX), pemasukan/pengeluaran kas, serta tagihan iuran kas bulanan pengurus. |
@@ -116,10 +116,13 @@ Himatika-UUI-Website/
 │   ├── Components/             # ToastNotification.vue, ProfilePhotoModal.vue & komponen UI reusable
 │   ├── Layouts/                # DashboardLayout.vue (sidebar dinamis per-role) & GuestLayout.vue
 │   └── Pages/                  # Komponen halaman Vue 3 per-role, Welcome.vue & Error.vue
-└── routes/
-    ├── auth.php                # Route login, logout, dan force-change-password
-    ├── web.php                 # Route publik, foto profil & pemanggil file route per-role
-    └── roles/                  # Pemisahan file route (superadmin, kahim, wakahim, sekben, kadiv, anggota)
+├── routes/
+│   ├── auth.php                # Route login, logout, dan force-change-password
+│   ├── web.php                 # Route publik, foto profil & pemanggil file route per-role
+│   └── roles/                  # Pemisahan file route (superadmin, kahim, wakahim, sekben, kadiv, anggota)
+└── tests/
+    └── Feature/
+        └── SecurityHardeningTest.php
 ```
 
 ---
@@ -133,17 +136,18 @@ Himatika-UUI-Website/
 - **`documents`**: Arsip surat masuk/keluar, proposal, dan LPJ.
 - **`finances` & `cash_dues`**: Pencatatan arus kas organisasi dan status pembayaran iuran kas bulanan pengurus.
 - **`posts`, `events`, `galleries`, `suggestion_boxes`**: Data konten publik dan aspirasi mahasiswa.
+- **`activity_logs`**: Audit trail aktivitas penting Super Admin, Sekben, dan Kominfo.
 
 ---
 
 ## Fitur Keamanan (Security Hardening)
 
 1. **Autentikasi NIM & Blokir Registrasi Publik:** Route `/register` dihapus dari sistem; seluruh akun diterbitkan oleh Super Admin.
-2. **Forced Initial Password Change:** Setiap akun baru maupun akun hasil reset menggunakan password baku sistem dan wajib mengganti password di `/force-change-password` sebelum dapat mengakses dashboard.
-3. **Anti Brute-Force & Anti-Spam:** Rate limiting login maksimal 5 kali percobaan per menit per kombinasi NIM + IP, serta pembatasan pengiriman aspirasi pada Kotak Saran publik.
-4. **Proteksi Privilege Escalation & IDOR:** Kolom sensitif (`role`, `is_active`, `must_change_pass`, `approved_by`) dikunci dari *mass-assignment* (`$fillable`), serta validasi kepemilikan data di sisi server untuk mencegah modifikasi lintas divisi/pengguna.
-5. **Payload Trimming & Enkripsi Session:** Pemangkasan payload JSON global di `HandleInertiaRequests.php` agar data sensitif tidak terekspos di atribut `data-page`, enkripsi sesi (`SESSION_ENCRYPT=true`), validasi tipe MIME file upload ketat, sanitasi input HTML (`strip_tags`), dan HTTP Security Headers.
-6. **Frontend Production Hardening (Vite 8):** Minifikasi aset produksi tanpa `sourcemap`, pengacakan nama file chunk menggunakan hash (`assets/[hash].js`), serta blokir shortcut inspeksi dan detektor DevTools pada mode `production`.
+2. **Sandi Acak Unik Per Akun & Forced Initial Password Change:** Setiap pembuatan akun baru maupun reset sandi menghasilkan password acak 12 karakter yang unik (sekali tampil, tanpa disimpan di log) dan wajib diganti di `/force-change-password` dengan verifikasi sandi sementara saat ini sebelum mengakses dashboard.
+3. **Anti Brute-Force, Auto-Logout Nonaktif, & Anti-Spam:** Rate limiting login maksimal 5 kali percobaan per menit per kombinasi NIM + IP, pemutusan sesi seketika saat akun dinonaktifkan, serta pembatasan pengiriman aspirasi pada Kotak Saran publik.
+4. **Proteksi Privilege Escalation & IDOR:** Kolom sensitif (`role`, `is_active`, `must_change_pass`, `approved_by`, `work_program_id`, `assigned_by_user_id`) dikunci dari *mass-assignment* (`$fillable`), serta validasi kepemilikan data & keaktifan anggota di sisi server.
+5. **Privasi Data Publik & Enkripsi Session:** Penyembunyian NIM pengurus dan identitas pengirim aspirasi dari payload halaman publik, enkripsi sesi (`SESSION_ENCRYPT=true`), penyimpanan arsip surat & bukti kas pada disk privat (`storage/app/private`), validasi MIME upload ketat, serta CSP ketat berbasis *per-request nonce* di mode produksi.
+6. **Automated Security Testing & Frontend Production Hardening:** Dilengkapi pengujian otomatis PHPUnit (`php artisan test`) untuk alur autentikasi, RBAC, IDOR, mass-assignment, dan minimisasi data publik, serta minifikasi aset Vite 8 tanpa `sourcemap`.
 
 ---
 
@@ -161,7 +165,7 @@ Pastikan lingkungan lokal (Laragon / XAMPP / Valet) sudah terpasang:
 
 1. **Clone repository:**
    ```bash
-   git clone https://github.com/mahendartea/himatika-uui-website.git
+   git clone [https://github.com/mahendartea/himatika-uui-website.git](https://github.com/mahendartea/himatika-uui-website.git)
    cd himatika-uui-website
    ```
 
@@ -203,7 +207,7 @@ Pastikan lingkungan lokal (Laragon / XAMPP / Valet) sudah terpasang:
    npm run build
    php artisan serve
    ```
-   Buka browser dan akses **`[http://127.0.0.1:8000](http://127.0.0.1:8000)`**.
+   Buka browser dan akses **`http://127.0.0.1:8000`**.
 
 ---
 
@@ -212,16 +216,25 @@ Pastikan lingkungan lokal (Laragon / XAMPP / Valet) sudah terpasang:
 Hasil `php artisan migrate --seed` otomatis membuat 5 master divisi dan 1 akun Super Admin utama:
 
 - **NIM:** `0000000000`
-- **Password:** diambil dari `SUPERADMIN_PASSWORD` di `.env` (fallback `DEFAULT_RESET_PASSWORD`) dan **wajib diganti saat login pertama**.
+- **Password:** diambil dari `SUPERADMIN_PASSWORD` di `.env` (jika kosong, seeder membangkitkan sandi acak 14 karakter sekali tampil di terminal) dan **wajib diganti saat login pertama**.
 - **Role:** `superadmin`
 
-**Alur Penggunaan Standar:**
-1. Login sebagai **Super Admin**, buka menu **Kelola Akun Pengurus**, lalu daftarkan NIM pengurus untuk role `kahim`, `wakahim`, `sekben`, `kadiv`, dan `anggota`.
-2. Seluruh akun baru otomatis menggunakan password awal dari konfigurasi `DEFAULT_RESET_PASSWORD` dan akan diminta membuat password pribadi saat login pertama kali.
-3. Untuk menyinkronkan pembaruan dari repository di kemudian hari:
+**Alur Penggunaan & Operasional Standar:**
+1. Login sebagai **Super Admin**, buka menu **Kelola Akun Pengurus**, lalu daftarkan NIM pengurus untuk role `kahim`, `wakahim`, `sekben`, `kadiv`, dan `anggota`. Salin kredensial sementara unik dari modal sekali tampil untuk diberikan secara pribadi kepada pengurus terkait.
+2. Jalankan suite pengujian otomatis sebelum deployment untuk memverifikasi kontrol keamanan dan RBAC:
+   ```bash
+   php artisan test
+   composer audit
+   npm audit --omit=dev
+   ```
+3. Lakukan backup database berkala sebelum migrasi atau pembaruan besar:
+   ```bash
+   mysqldump -u root db_himatika > backup_himatika_$(date +%F).sql
+   ```
+4. Untuk menyinkronkan pembaruan dari repository di kemudian hari:
    ```bash
    git pull origin main
-   composer install
+   composer install --no-dev --optimize-autoloader
    npm install
    php artisan migrate --force
    npm run build

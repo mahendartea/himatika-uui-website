@@ -12,30 +12,34 @@ class AuthenticationTest extends TestCase
 
     public function test_login_screen_can_be_rendered(): void
     {
-        $response = $this->get('/login');
-
-        $response->assertStatus(200);
+        $this->get('/login')->assertStatus(200);
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    public function test_users_can_authenticate_using_nim(): void
     {
-        $user = User::factory()->create();
-
-        $response = $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'password',
+        $user = User::factory()->create([
+            'nim' => '230590301111',
+            'role' => 'anggota',
+            'must_change_pass' => false,
         ]);
 
-        $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response = $this->post('/login', [
+            'nim' => '230590301111',
+            'password' => 'Password123',
+        ]);
+
+        $this->assertAuthenticatedAs($user);
+        $response->assertRedirect(route('anggota.dashboard', absolute: false));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
-        $user = User::factory()->create();
+        User::factory()->create([
+            'nim' => '230590301111',
+        ]);
 
         $this->post('/login', [
-            'email' => $user->email,
+            'nim' => '230590301111',
             'password' => 'wrong-password',
         ]);
 
