@@ -47,15 +47,15 @@ class WelcomeController extends Controller
             'divisions' => $divisions,
             'coreLeaders' => $coreLeaders,
             'posts' => Post::where('is_published', true)
-                ->select('id', 'title', 'slug', 'excerpt', 'thumbnail', 'category', 'published_at', 'created_at')
+                ->select('id', 'title', 'slug', 'content', 'thumbnail', 'category', 'created_at')
                 ->latest()
                 ->take(6)
                 ->get(),
-            'events' => Event::select('id', 'division_id', 'title', 'slug', 'description', 'event_date', 'location', 'banner', 'status')
+            'events' => Event::select('id', 'division_id', 'title', 'slug', 'description', 'event_date', 'location', 'registration_link', 'banner', 'status')
                 ->latest('event_date')
                 ->take(6)
                 ->get(),
-            'galleries' => Gallery::select('id', 'title', 'caption', 'category', 'image_path', 'created_at')
+            'galleries' => Gallery::select('id', 'title', 'caption', 'event_date', 'image_path', 'created_at')
                 ->latest()
                 ->take(8)
                 ->get(),
@@ -83,11 +83,9 @@ class WelcomeController extends Controller
                 'id' => $post->id,
                 'title' => $post->title,
                 'slug' => $post->slug,
-                'excerpt' => $post->excerpt,
                 'content' => $post->content,
                 'thumbnail' => $post->thumbnail,
                 'category' => $post->category,
-                'published_at' => $post->published_at,
                 'created_at' => $post->created_at,
                 'author' => $post->author ? [
                     'name' => $post->author->name,
@@ -118,6 +116,7 @@ class WelcomeController extends Controller
                 'description' => $event->description,
                 'event_date' => $event->event_date,
                 'location' => $event->location,
+                'registration_link' => $event->registration_link,
                 'banner' => $event->banner,
                 'status' => $event->status,
                 'division' => $event->division ? [
