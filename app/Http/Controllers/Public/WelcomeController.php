@@ -26,31 +26,42 @@ class WelcomeController extends Controller
             WHEN 'kadiv' THEN 4
             ELSE 5 END";
 
-        // Ambil pengurus aktif & is_public = true (Super Admin otomatis tersaring keluar)
-        $divisions = Division::with(['users' => function ($query) use ($roleOrderSql) {
-            $query->where('is_active', true)
-                ->where('is_public', true)
-                ->select('id', 'division_id', 'name', 'nim', 'role', 'jabatan_detail', 'angkatan', 'avatar')
-                ->orderByRaw($roleOrderSql);
-        }])->get();
+        // SEC-11 & SEC-13: Ambil pengurus aktif & is_public = true tanpa mengekspos NIM/email
+        $divisions = Division::select('id', 'name', 'slug', 'description')
+            ->with(['users' => function ($query) use ($roleOrderSql) {
+                $query->where('is_active', true)
+                    ->where('is_public', true)
+                    ->select('id', 'division_id', 'name', 'role', 'jabatan_detail', 'angkatan', 'avatar')
+                    ->orderByRaw($roleOrderSql);
+            }])
+            ->get();
 
-        // Pengurus inti BPH jika belum di-assign ke division_id tertentu
         $coreLeaders = User::where('is_active', true)
             ->where('is_public', true)
             ->whereIn('role', ['kahim', 'wakahim', 'sekben'])
-            ->select('id', 'division_id', 'name', 'nim', 'role', 'jabatan_detail', 'angkatan', 'avatar')
+            ->select('id', 'division_id', 'name', 'role', 'jabatan_detail', 'angkatan', 'avatar')
             ->orderByRaw($roleOrderSql)
             ->get();
 
         return Inertia::render('Welcome', [
             'divisions' => $divisions,
             'coreLeaders' => $coreLeaders,
-            'posts' => Post::where('is_published', true)->latest()->take(6)->get(),
-            'events' => Event::latest('event_date')->take(6)->get(),
-            'galleries' => Gallery::latest()->take(8)->get(),
-            // Jangan kirim NIM/nama lengkap pengirim ke halaman publik.
+            'posts' => Post::where('is_published', true)
+                ->select('id', 'title', 'slug', 'excerpt', 'thumbnail', 'category', 'published_at', 'created_at')
+                ->latest()
+                ->take(6)
+                ->get(),
+            'events' => Event::select('id', 'division_id', 'title', 'slug', 'description', 'event_date', 'location', 'banner', 'status')
+                ->latest('event_date')
+                ->take(6)
+                ->get(),
+            'galleries' => Gallery::select('id', 'title', 'caption', 'category', 'image_path', 'created_at')
+                ->latest()
+                ->take(8)
+                ->get(),
+            // SEC-12: Jangan kirim NIM maupun nama pengirim aspirasi ke halaman publik
             'answeredSuggestions' => SuggestionBox::query()
-                ->select('id', 'category', 'message', 'reply', 'sender_name', 'created_at', 'updated_at')
+                ->select('id', 'category', 'message', 'reply', 'created_at', 'updated_at')
                 ->whereNotNull('reply')
                 ->latest()
                 ->take(5)
@@ -68,7 +79,21 @@ class WelcomeController extends Controller
         abort_unless($post->is_published, 404);
 
         return Inertia::render('Public/PostDetail', [
-            'post' => $post->load('author:id,name,jabatan_detail'),
+            'post' => [
+                'id' => $post->id,
+                'title' => $post->title,
+                'slug' => $post->slug,
+                'excerpt' => $post->excerpt,
+                'content' => $post->content,
+                'thumbnail' => $post->thumbnail,
+                'category' => $post->category,
+                'published_at' => $post->published_at,
+                'created_at' => $post->created_at,
+                'author' => $post->author ? [
+                    'name' => $post->author->name,
+                    'jabatan_detail' => $post->author->jabatan_detail,
+                ] : null,
+            ],
             'meta' => [
                 'title' => $post->title.' | HIMATIKA UUI',
                 'description' => Str::limit(trim(strip_tags($post->content)), 155),
@@ -83,8 +108,23 @@ class WelcomeController extends Controller
 
     public function showEvent(Event $event): Response
     {
+        $event->load('division:id,name');
+
         return Inertia::render('Public/EventDetail', [
-            'event' => $event->load('division:id,name'),
+            'event' => [
+                'id' => $event->id,
+                'title' => $event->title,
+                'slug' => $event->slug,
+                'description' => $event->description,
+                'event_date' => $event->event_date,
+                'location' => $event->location,
+                'banner' => $event->banner,
+                'status' => $event->status,
+                'division' => $event->division ? [
+                    'id' => $event->division->id,
+                    'name' => $event->division->name,
+                ] : null,
+            ],
             'meta' => [
                 'title' => $event->title.' | Agenda HIMATIKA UUI',
                 'description' => Str::limit(trim(strip_tags($event->description)), 155),

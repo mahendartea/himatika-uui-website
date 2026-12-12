@@ -152,7 +152,7 @@ const answeredList = computed(() =>
         category: item.category || 'aspirasi',
         message: item.message,
         reply: item.reply ?? item.response ?? item.answer ?? item.admin_reply ?? item.admin_response ?? '',
-        sender: item.sender_name || 'Anonim',
+        sender: 'Mahasiswa UUI',
         date: formatDate(item.answered_at || item.updated_at),
     })),
 )
@@ -824,7 +824,7 @@ onUnmounted(() => {
                                     <div>
                                         <strong>{{ person.name }}</strong>
                                         <span>{{ person.jabatan_detail }}</span>
-                                        <small>NIM {{ person.nim }} · Angkatan {{ person.angkatan || '-' }}</small>
+                                        <small>Angkatan {{ person.angkatan || '-' }}</small>
                                     </div>
                                 </article>
                             </TransitionGroup>
