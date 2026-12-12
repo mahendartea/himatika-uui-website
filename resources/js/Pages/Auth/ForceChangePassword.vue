@@ -3,10 +3,12 @@ import { computed, ref } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 
 const form = useForm({
+    current_password: '',
     password: '',
     password_confirmation: '',
 });
 
+const showCurrent = ref(false);
 const showPassword = ref(false);
 const showConfirm = ref(false);
 
@@ -30,7 +32,7 @@ const submit = () => {
         ...data,
         _method: 'put',
     })).post(route('password.force.update'), {
-        onFinish: () => form.reset(),
+        onFinish: () => form.reset('current_password', 'password', 'password_confirmation'),
     });
 };
 </script>
@@ -66,10 +68,38 @@ const submit = () => {
 
             <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">Buat password baru</h1>
             <p class="mt-1.5 text-sm leading-relaxed text-slate-500">
-                Anda masih memakai password baku dari Super Admin. Demi keamanan, ganti dengan password pribadi sebelum masuk ke dashboard.
+                Anda masih memakai password sementara dari Super Admin. Masukkan sandi sementara lalu buat password pribadi sebelum masuk ke dashboard.
             </p>
 
             <form @submit.prevent="submit" class="mt-6 space-y-5">
+                <!-- password sementara saat ini -->
+                <div>
+                    <label for="current_password" class="block text-sm font-semibold text-slate-700">Password sementara saat ini</label>
+                    <div class="relative mt-1.5">
+                        <input
+                            id="current_password"
+                            v-model="form.current_password"
+                            :type="showCurrent ? 'text' : 'password'"
+                            required
+                            autocomplete="current-password"
+                            class="block w-full rounded-xl border-slate-300 pr-12 text-sm focus:border-[#790d35] focus:ring-[#790d35]"
+                        />
+                        <button
+                            type="button"
+                            @click="showCurrent = !showCurrent"
+                            :aria-label="showCurrent ? 'Sembunyikan password' : 'Tampilkan password'"
+                            class="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 hover:text-[#790d35]"
+                        >
+                            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+                                <circle cx="12" cy="12" r="3" />
+                                <path v-if="showCurrent" d="M4 4l16 16" />
+                            </svg>
+                        </button>
+                    </div>
+                    <p v-if="form.errors.current_password" class="mt-1.5 text-xs text-rose-600">{{ form.errors.current_password }}</p>
+                </div>
+
                 <!-- password baru -->
                 <div>
                     <label for="password" class="block text-sm font-semibold text-slate-700">Password baru</label>

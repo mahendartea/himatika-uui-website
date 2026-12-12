@@ -1,13 +1,14 @@
 <script setup>
-import { Head, useForm, router } from '@inertiajs/vue3'
+import { Head, useForm, usePage, router } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import DashboardLayout from '@/Layouts/DashboardLayout.vue'
 
 const props = defineProps({
     users: { type: Array, default: () => [] },
     divisions: { type: Array, default: () => [] },
-    defaultPasswordHint: String,
 })
+
+const page = usePage()
 
 const roleOptions = [
     { value: 'kahim', label: 'Kahim' },
@@ -21,8 +22,42 @@ const statusOptions = [
     { value: 'all', label: 'Semua status' },
     { value: 'active', label: 'Aktif' },
     { value: 'inactive', label: 'Nonaktif' },
-    { value: 'default-pass', label: 'Sandi baku' },
+    { value: 'default-pass', label: 'Wajib ganti sandi' },
 ]
+
+// ---------- modal kredensial sekali tampil (SEC-01 / SEC-02) ----------
+
+const generatedCredential = ref(null)
+const copied = ref(false)
+
+watch(
+    () => page.props.flash?.generated_credential,
+    (cred) => {
+        if (cred) {
+            generatedCredential.value = cred
+            copied.value = false
+        }
+    },
+    { immediate: true },
+)
+
+const closeCredentialModal = () => {
+    generatedCredential.value = null
+    copied.value = false
+}
+
+const copyCredential = async () => {
+    if (!generatedCredential.value) return
+    const cred = generatedCredential.value
+    const text = `Akun HIMATIKA UUI\nNama: ${cred.name}\nNIM: ${cred.nim}\nSandi Sementara: ${cred.password}\n(Wajib ganti sandi saat login pertama)`
+
+    try {
+        await navigator.clipboard.writeText(text)
+        copied.value = true
+    } catch {
+        copied.value = false
+    }
+}
 
 // ---------- form tambah ----------
 
@@ -108,9 +143,9 @@ const runConfirm = () => {
 
 const resetPassword = (user) => {
     askConfirm({
-        title: 'Reset password',
-        message: `Password ${user.name} (${user.nim}) akan dikembalikan ke password baku sistem.`,
-        confirmLabel: 'Reset password',
+        title: 'Reset password unik',
+        message: `Password baru acak yang unik akan dibuat untuk ${user.name} (${user.nim}) dan sesi aktifnya akan diputus.`,
+        confirmLabel: 'Buat sandi baru',
         tone: 'warn',
         action: () => router.post(route('superadmin.users.reset-password', user.id), { _method: 'patch' }, { preserveScroll: true }),
     })
@@ -181,12 +216,13 @@ const initial = (name) => (name ? String(name).trim().charAt(0).toUpperCase() : 
 
 const handleKeyboard = (event) => {
     if (event.key !== 'Escape') return
+    if (generatedCredential.value) return closeCredentialModal()
     if (confirmState.value) return closeConfirm()
     if (editingUser.value) return closeEdit()
 }
 
-watch([editingUser, confirmState], ([edit, confirm]) => {
-    document.body.style.overflow = edit || confirm ? 'hidden' : ''
+watch([editingUser, confirmState, generatedCredential], ([edit, confirm, cred]) => {
+    document.body.style.overflow = edit || confirm || cred ? 'hidden' : ''
 })
 
 onMounted(() => window.addEventListener('keydown', handleKeyboard))
@@ -212,7 +248,7 @@ onUnmounted(() => {
             <!-- HEADER -->
             <header class="um-header" style="--i: 0">
                 <h1>Kelola Akun Pengurus dan Anggota</h1>
-                <p v-if="defaultPasswordHint">{{ defaultPasswordHint }}</p>
+                <p>Setiap akun baru maupun hasil reset sandi mendapatkan sandi acak unik sekali tampil dan wajib langsung diganti saat login pertama.</p>
             </header>
 
             <!-- FORM TAMBAH -->
@@ -371,6 +407,54 @@ onUnmounted(() => {
             </section>
         </div>
 
+        <!-- MODAL KREDENSIAL SEKALI TAMPIL (SEC-01 / SEC-02) -->
+        <Transition name="modal">
+            <div v-if="generatedCredential" class="um-overlay" @click.self="closeCredentialModal">
+                <div
+                    class="um-panel um-cred"
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-labelledby="cred-title"
+                >
+                    <div class="um-panel-head">
+                        <div>
+                            <h3 id="cred-title">{{ generatedCredential.action }}</h3>
+                            <p>Sandi sementara ini hanya ditampilkan satu kali dan tidak tersimpan di log sistem.</p>
+                        </div>
+                        <button type="button" class="um-close" aria-label="Tutup" @click="closeCredentialModal">×</button>
+                    </div>
+
+                    <div class="um-cred-box">
+                        <div class="um-cred-row">
+                            <span>Nama Pengurus</span>
+                            <strong>{{ generatedCredential.name }}</strong>
+                        </div>
+                        <div class="um-cred-row">
+                            <span>NIM (Login)</span>
+                            <code>{{ generatedCredential.nim }}</code>
+                        </div>
+                        <div class="um-cred-row">
+                            <span>Sandi Sementara Unik</span>
+                            <code class="um-cred-pass">{{ generatedCredential.password }}</code>
+                        </div>
+                    </div>
+
+                    <p class="um-cred-note">
+                        Kirimkan kredensial ini secara pribadi ke pengurus terkait. Sistem akan memaksa penggantian sandi begitu akun pertama kali masuk.
+                    </p>
+
+                    <div class="um-panel-footer">
+                        <button type="button" class="um-btn um-btn-outline" @click="copyCredential">
+                            {{ copied ? 'Tersalin ke clipboard!' : 'Salin kredensial' }}
+                        </button>
+                        <button type="button" class="um-btn um-btn-solid" @click="closeCredentialModal">
+                            Sudah dicatat
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </Transition>
+
         <!-- MODAL EDIT -->
         <Transition name="modal">
             <div v-if="editingUser" class="um-overlay" @click.self="closeEdit">
@@ -442,7 +526,7 @@ onUnmounted(() => {
                         <label class="um-switch warn">
                             <input v-model="editForm.reset_to_default" type="checkbox">
                             <span class="track" aria-hidden="true"></span>
-                            <span>Reset password ke baku sistem (centang jika pergantian ke orang baru)</span>
+                            <span>Buat sandi acak sementara baru (centang jika pergantian ke orang baru)</span>
                         </label>
                     </div>
 
@@ -1025,6 +1109,50 @@ tr:hover .um-avatar { transform: scale(1.08); }
     border-radius: 22px;
     background: white;
     box-shadow: 0 30px 80px rgba(20, 0, 9, .45);
+}
+
+.um-cred { max-width: 480px; }
+
+.um-cred-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+    border: 1px solid #efdce5;
+    border-radius: 14px;
+    background: #fffafd;
+}
+
+.um-cred-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+}
+
+.um-cred-row span { color: var(--muted); }
+
+.um-cred-row code {
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: #f5dce7;
+    color: var(--burgundy-dark);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.um-cred-pass {
+    letter-spacing: .04em;
+    font-size: 14px !important;
+}
+
+.um-cred-note {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.6;
 }
 
 .um-panel-head {

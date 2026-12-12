@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -26,11 +27,9 @@ class DatabaseSeeder extends Seeder
             ]));
         }
 
-        // Akun Super Admin awal. Password diambil dari SUPERADMIN_PASSWORD di
-        // .env (jangan hardcode di repo) dan wajib diganti saat login pertama.
-        $password = config('app.superadmin_password')
-            ?: config('app.default_reset_password')
-            ?: 'Himatika#2026';
+        $configuredPassword = config('app.superadmin_password');
+        $generated = blank($configuredPassword);
+        $password = $generated ? Str::password(14, letters: true, numbers: true, symbols: false, spaces: false) : $configuredPassword;
 
         $admin = new User();
         $admin->forceFill([
@@ -46,5 +45,10 @@ class DatabaseSeeder extends Seeder
             'is_public' => false,
             'must_change_pass' => true,
         ])->save();
+
+        if ($generated && $this->command) {
+            $this->command->warn("Super Admin dibuat (NIM: 0000000000). Sandi sementara unik: {$password}");
+            $this->command->warn('Simpan sandi ini sekarang karena tidak akan ditampilkan ulang.');
+        }
     }
 }

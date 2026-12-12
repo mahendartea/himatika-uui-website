@@ -46,6 +46,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'generated_credential' => fn () => $request->session()->get('generated_credential'),
             ],
             'meta' => $this->meta($request),
         ];
