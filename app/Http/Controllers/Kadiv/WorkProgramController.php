@@ -14,7 +14,7 @@ class WorkProgramController extends Controller
 {
     public function index(Request $request): Response
     {
-        $divisionId =$request->user()->division_id;
+        $divisionId = $request->user()->division_id;
 
         return Inertia::render('Kadiv/Programs/Index', [
             'programs' => WorkProgram::with(['approver:id,name', 'tasks.assignee:id,name,jabatan_detail'])
@@ -31,10 +31,10 @@ class WorkProgramController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $user =$request->user();
+        $user = $request->user();
         abort_unless($user->division_id, 403, 'Akun Kadiv Anda belum terhubung ke divisi mana pun.');
 
-        $validated =$request->validate([
+        $validated = $request->validate([
             'title' => ['required', 'string', 'max:200'],
             'description' => ['required', 'string'],
             'target_date' => ['required', 'date'],
@@ -52,12 +52,12 @@ class WorkProgramController extends Controller
         return back()->with('success', 'Program kerja berhasil diajukan dan menunggu ACC Kahim/Wakahim.');
     }
 
-    public function update(Request $request, WorkProgram$program): RedirectResponse
+    public function update(Request $request, WorkProgram $program): RedirectResponse
     {
         // Anti-IDOR: Pastikan Kadiv hanya bisa mengubah proker milik divisinya sendiri
-        abort_if($program->division_id !==$request->user()->division_id, 403);
+        abort_if($program->division_id !== $request->user()->division_id, 403);
 
-        $validated =$request->validate([
+        $validated = $request->validate([
             'title' => ['required', 'string', 'max:200'],
             'description' => ['required', 'string'],
             'target_date' => ['required', 'date'],
@@ -66,19 +66,21 @@ class WorkProgramController extends Controller
 
         $program->update($validated);
 
-        if ($validated['progress'] === 100 &&$program->status === 'approved') {
-            $program->status = 'completed';$program->save();
+        if ($validated['progress'] === 100 && $program->status === 'approved') {
+            $program->status = 'completed';
+            $program->save();
         }
 
         return back()->with('success', 'Progres program kerja berhasil diperbarui.');
     }
 
-    public function destroy(Request $request, WorkProgram$program): RedirectResponse
+    public function destroy(Request $request, WorkProgram $program): RedirectResponse
     {
-        abort_if($program->division_id !==$request->user()->division_id, 403);
-        abort_if($program->status === 'approved', 403, 'Proker yang sudah di-ACC tidak dapat dihapus.');
+        abort_if($program->division_id !== $request->user()->division_id, 403);
+        abort_if(in_array($program->status, ['approved', 'completed'], true), 403, 'Proker yang sudah di-ACC atau selesai tidak dapat dihapus.');
 
         $program->delete();
+
         return back()->with('success', 'Draft program kerja dihapus.');
     }
 }

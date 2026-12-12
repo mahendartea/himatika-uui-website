@@ -49,17 +49,18 @@ class TaskController extends Controller
 
         $assignee = User::findOrFail($validated['assigned_to_user_id']);
         abort_if(in_array($assignee->role, ['superadmin', 'kahim'], true), 403);
+        abort_unless($assignee->is_active, 403, 'Tidak dapat menugaskan ke akun yang sedang nonaktif.');
 
-        ProgramTask::create([
-            'work_program_id' => null,
-            'assigned_by_user_id' => $request->user()->id,
-            'assigned_to_user_id' => $assignee->id,
-            'category_label' => trim((string) ($validated['category_label'] ?? '')) ?: 'Instruksi Kahim',
-            'task_name' => $validated['task_name'],
-            'notes' => $validated['notes'] ?? null,
-            'deadline' => $validated['deadline'],
-            'status' => 'todo',
-        ]);
+        $task = new ProgramTask();
+        $task->work_program_id = null;
+        $task->assigned_by_user_id = $request->user()->id;
+        $task->assigned_to_user_id = $assignee->id;
+        $task->category_label = trim((string) ($validated['category_label'] ?? '')) ?: 'Instruksi Kahim';
+        $task->task_name = $validated['task_name'];
+        $task->notes = $validated['notes'] ?? null;
+        $task->deadline = $validated['deadline'];
+        $task->status = 'todo';
+        $task->save();
 
         return back()->with('success', "Tugas berhasil diberikan kepada {$assignee->name}.");
     }

@@ -24,12 +24,17 @@ class TaskController extends Controller
 
         $assignee = User::findOrFail($validated['assigned_to_user_id']);
         abort_if($assignee->division_id !== $request->user()->division_id, 403, 'Anggota bukan dari divisi Anda.');
+        abort_unless($assignee->is_active, 403, 'Tidak dapat menugaskan ke akun yang sedang nonaktif.');
 
-        ProgramTask::create([
-            'work_program_id' => $workProgram->id,
-            'assigned_by_user_id' => $request->user()->id,
-            ...$validated,
-        ]);
+        $task = new ProgramTask();
+        $task->work_program_id = $workProgram->id;
+        $task->assigned_by_user_id = $request->user()->id;
+        $task->assigned_to_user_id = $assignee->id;
+        $task->task_name = $validated['task_name'];
+        $task->notes = $validated['notes'] ?? null;
+        $task->deadline = $validated['deadline'];
+        $task->status = 'todo';
+        $task->save();
 
         return back()->with('success', "Tugas berhasil diberikan kepada {$assignee->name}.");
     }
@@ -49,7 +54,7 @@ class TaskController extends Controller
 
     public function destroy(Request $request, ProgramTask $task): RedirectResponse
     {
-        abort_if(!$task->workProgram || $task->workProgram->division_id !== $request->user()->division_id, 403);
+        abort_if(! $task->workProgram || $task->workProgram->division_id !== $request->user()->division_id, 403);
         $task->delete();
 
         return back()->with('success', 'Tugas berhasil dihapus.');
