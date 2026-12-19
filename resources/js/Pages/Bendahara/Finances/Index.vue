@@ -18,12 +18,12 @@ const props = defineProps({
 const proofInput = ref(null);
 
 const form = useForm({
-    type: 'income',
+    type: 'pemasukan',
     category: '',
     amount: 0,
     transaction_date: new Date().toISOString().slice(0, 10),
     description: '',
-    proof: null,
+    proof_file: null,
 });
 
 const nominalDisplay = ref('');
@@ -37,25 +37,25 @@ const onInputNominal = (e) => {
 const handleProofChange = (e) => {
     const rawFile = e.target.files?.[0];
     if (!rawFile) {
-        form.proof = null;
+        form.proof_file = null;
         return;
     }
 
     const ext = rawFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-    form.proof = new File([rawFile], `bukti_${Date.now()}.${ext}`, {
+    form.proof_file = new File([rawFile], `bukti_${Date.now()}.${ext}`, {
         type: rawFile.type,
     });
 };
 
 const totalPemasukan = computed(() =>
     props.finances
-        .filter((f) => f.type === 'income')
+        .filter((f) => f.type === 'pemasukan')
         .reduce((acc, item) => acc + Number(item.amount || 0), 0)
 );
 
 const totalPengeluaran = computed(() =>
     props.finances
-        .filter((f) => f.type === 'expense')
+        .filter((f) => f.type === 'pengeluaran')
         .reduce((acc, item) => acc + Number(item.amount || 0), 0)
 );
 
@@ -66,7 +66,7 @@ const submit = () => {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
-            form.reset('category', 'amount', 'description', 'proof');
+            form.reset('category', 'amount', 'description', 'proof_file');
             nominalDisplay.value = '';
             if (proofInput.value) {
                 proofInput.value.value = '';
@@ -156,9 +156,10 @@ const errorText = 'mt-1.5 text-xs font-medium text-rose-600';
                     <div>
                         <label :class="label">Jenis Transaksi</label>
                         <select v-model="form.type" :class="field">
-                            <option value="income">Pemasukan</option>
-                            <option value="expense">Pengeluaran</option>
+                            <option value="pemasukan">Pemasukan</option>
+                            <option value="pengeluaran">Pengeluaran</option>
                         </select>
+                        <p v-if="form.errors.type" :class="errorText">{{ form.errors.type }}</p>
                     </div>
 
                     <div>
@@ -221,7 +222,7 @@ const errorText = 'mt-1.5 text-xs font-medium text-rose-600';
                             @change="handleProofChange"
                             :class="fileField"
                         />
-                        <p v-if="form.errors.proof" :class="errorText">{{ form.errors.proof }}</p>
+                        <p v-if="form.errors.proof_file" :class="errorText">{{ form.errors.proof_file }}</p>
                     </div>
                 </div>
 
@@ -252,9 +253,9 @@ const errorText = 'mt-1.5 text-xs font-medium text-rose-600';
                         <div class="min-w-0">
                             <span
                                 class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide"
-                                :class="item.type === 'income' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'"
+                                :class="item.type === 'pemasukan' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'"
                             >
-                                {{ item.type === 'income' ? 'Pemasukan' : 'Pengeluaran' }} • {{ item.category }}
+                                {{ item.type === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran' }} • {{ item.category }}
                             </span>
                             <p class="mt-1.5 text-base font-extrabold text-[#321321]">
                                 {{ $formatRupiah(item.amount) }}

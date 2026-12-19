@@ -2,21 +2,24 @@
 import { Head, useForm, router } from '@inertiajs/vue3';
 import { reactive, ref } from 'vue';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
+import { useConfirm } from '@/Composables/useConfirm';
 
 const props = defineProps({
     programs: { type: Array, default: () => [] },
     members: { type: Array, default: () => [] },
 });
 
+const { confirmDialog } = useConfirm();
+
 const statusMeta = {
     approved: { label: 'Disetujui', cls: 'is-approved' },
-    completed: { label: 'Selesai', cls: 'is-approved' },
-    pending: { label: 'Menunggu', cls: 'is-pending' },
+    completed: { label: 'Selesai', cls: 'is-completed' },
+    pending: { label: 'Menunggu ACC', cls: 'is-pending' },
     revision: { label: 'Revisi', cls: 'is-revision' },
     rejected: { label: 'Ditolak', cls: 'is-rejected' },
 };
 
-const meta = (status) => statusMeta[status] ?? { label: status || 'Menunggu', cls: 'is-pending' };
+const meta = (status) => statusMeta[status] ?? { label: status || 'Menunggu ACC', cls: 'is-pending' };
 
 const taskStatusMeta = {
     todo: { label: 'Belum', cls: 'is-todo' },
@@ -25,6 +28,8 @@ const taskStatusMeta = {
 };
 
 const taskMeta = (status) => taskStatusMeta[status] ?? { label: status || 'Belum', cls: 'is-todo' };
+
+const doneTaskCount = (prog) => (prog.tasks || []).filter((t) => t.status === 'done').length;
 
 // ---------- ajukan proker baru ----------
 
@@ -41,14 +46,14 @@ const submit = () => {
     });
 };
 
-// ---------- progres ----------
+// ---------- progres & selesaikan proker ----------
 
 const draft = reactive({});
 const savingId = ref(null);
 
 const shownProgress = (prog) => draft[prog.id] ?? (Number(prog.progress) || 0);
 
-const updateProgress = (prog, newProgress) => {
+const updateProgress = (prog, newProgress, markCompleted = false) => {
     savingId.value = prog.id;
 
     router.post(
@@ -59,6 +64,7 @@ const updateProgress = (prog, newProgress) => {
             description: prog.description,
             target_date: prog.target_date,
             progress: Number(newProgress),
+            mark_completed: markCompleted,
         },
         {
             preserveScroll: true,
@@ -70,8 +76,30 @@ const updateProgress = (prog, newProgress) => {
     );
 };
 
-const deleteProgram = (prog) => {
-    if (!confirm(`Hapus draft program kerja "${prog.title}"?`)) return;
+const completeProgram = async (prog) => {
+    const ok = await confirmDialog({
+        title: 'Tandai Program Kerja Selesai?',
+        message: `Proker "${prog.title}" akan ditandai Selesai dengan progres 100%. Pastikan seluruh pelaksanaan dan tugas anggota sudah tuntas.`,
+        confirmText: 'Ya, Tandai Selesai',
+        cancelText: 'Batal',
+        variant: 'primary',
+    });
+
+    if (!ok) return;
+
+    updateProgress(prog, 100, true);
+};
+
+const deleteProgram = async (prog) => {
+    const ok = await confirmDialog({
+        title: 'Hapus Draft Program Kerja?',
+        message: `Draft proker "${prog.title}" akan dihapus permanen.`,
+        confirmText: 'Ya, Hapus',
+        cancelText: 'Batal',
+        variant: 'danger',
+    });
+
+    if (!ok) return;
 
     router.post(
         route('kadiv.programs.destroy', prog.id),
@@ -135,8 +163,16 @@ const submitTask = (prog) => {
     });
 };
 
-const deleteTask = (task) => {
-    if (!confirm(`Hapus tugas "${task.task_name}"?`)) return;
+const deleteTask = async (task) => {
+    const ok = await confirmDialog({
+        title: 'Hapus Tugas Anggota?',
+        message: `Tugas "${task.task_name}" akan dihapus dari daftar tugas anggota terkait.`,
+        confirmText: 'Ya, Hapus',
+        cancelText: 'Batal',
+        variant: 'danger',
+    });
+
+    if (!ok) return;
 
     router.post(
         route('kadiv.tasks.destroy', task.id),
@@ -165,7 +201,7 @@ const deleteTask = (task) => {
                 <div class="wp-banner-text">
                     <span class="wp-eyebrow">Kepala Divisi</span>
                     <h1>Program Kerja &amp; Delegasi Tugas</h1>
-                    <p>Ajukan proker baru, perbarui progres pelaksanaan, dan bagikan tugas ke anggota divisi.</p>
+                    <p>Ajukan proker baru, bagikan tugas ke anggota divisi, perbarui progres, dan tandai proker yang telah selesai.</p>
                 </div>
 
                 <div class="wp-banner-count">
@@ -256,6 +292,17 @@ const deleteTask = (task) => {
 
                         <div class="wp-top-actions">
                             <span class="wp-status" :class="meta(prog.status).cls">{{ meta(prog.status).label }}</span>
+
+                            <button
+                                v-if="prog.status === 'approved'"
+                                type="button"
+                                class="wp-complete-prog"
+                                :disabled="savingId === prog.id"
+                                @click="completeProgram(prog)"
+                            >
+                                ✓ Tandai Selesai
+                            </button>
+
                             <button
                                 v-if="prog.status !== 'approved' && prog.status !== 'completed'"
                                 type="button"
@@ -298,8 +345,10 @@ const deleteTask = (task) => {
                     <div class="wp-tasks">
                         <div class="wp-tasks-head">
                             <div>
-                                <h4>Pembagian Tugas Anggota ({{ prog.tasks?.length || 0 }})</h4>
-                                <p>Tugas yang dibuat akan langsung tampil di dashboard anggota terkait.</p>
+                                <h4>
+                                    Pembagian Tugas Anggota ({{ doneTaskCount(prog) }}/{{ prog.tasks?.length || 0 }} selesai)
+                                </h4>
+                                <p>Tugas yang dibagikan otomatis muncul di menu "Daftar Tugas Saya" pada dashboard anggota.</p>
                             </div>
 
                             <button
@@ -308,7 +357,7 @@ const deleteTask = (task) => {
                                 :disabled="!members.length"
                                 @click="toggleTaskForm(prog)"
                             >
-                                {{ openTaskFormId === prog.id ? 'Tutup Form' : '+ Tambah Tugas' }}
+                                {{ openTaskFormId === prog.id ? 'Tutup Form' : '+ Bagi Tugas ke Anggota' }}
                             </button>
                         </div>
 
@@ -674,9 +723,33 @@ const deleteTask = (task) => {
 
 .wp-top-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
+}
+
+.wp-complete-prog {
+    padding: 5px 13px;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #fff;
+    background: linear-gradient(135deg, #047857, #10b981);
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 8px 16px -8px rgba(4, 120, 87, 0.8);
+    transition: transform 0.2s, opacity 0.2s;
+}
+
+.wp-complete-prog:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.wp-complete-prog:disabled {
+    opacity: 0.6;
+    cursor: wait;
 }
 
 .wp-del-prog {
@@ -730,6 +803,7 @@ const deleteTask = (task) => {
 }
 
 .wp-status.is-approved { color: #065f46; background: #d1fae5; }
+.wp-status.is-completed { color: #1e40af; background: #dbeafe; }
 .wp-status.is-pending { color: #92400e; background: #fef3c7; }
 .wp-status.is-revision { color: #9a3412; background: #ffedd5; }
 .wp-status.is-rejected { color: #9f1239; background: #ffe4e6; }
@@ -851,17 +925,16 @@ const deleteTask = (task) => {
     font: inherit;
     font-size: 0.78rem;
     font-weight: 700;
-    color: var(--wine-700);
-    background: var(--pink-100);
-    border: 1px solid #e7c2d3;
+    color: #fff;
+    background: var(--wine-700);
+    border: 1px solid var(--wine-700);
     border-radius: 10px;
     cursor: pointer;
     transition: background 0.2s, color 0.2s;
 }
 
 .wp-task-toggle:hover:not(:disabled) {
-    color: #fff;
-    background: var(--wine-700);
+    background: var(--wine-800);
 }
 
 .wp-task-toggle:disabled {

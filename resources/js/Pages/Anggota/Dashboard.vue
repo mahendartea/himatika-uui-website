@@ -25,7 +25,7 @@ const props = defineProps({
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 
-const unpaidCash = computed(() => props.cashDues.filter((c) => c.status === 'unpaid'));
+const unpaidCash = computed(() => props.cashDues.filter((c) => c.status === 'belum_lunas'));
 const hadirCount = computed(() => props.attendances.filter((a) => a.status === 'hadir').length);
 const doneTasks = computed(() => props.tasks.filter((t) => t.status === 'done').length);
 
@@ -64,6 +64,13 @@ const statusOptions = [
     { value: 'in_progress', label: 'Berjalan' },
     { value: 'done', label: 'Selesai' },
 ];
+
+const taskSourceLabel = (t) => {
+    if (t.work_program?.title) {
+        return `Proker Kadiv: ${t.work_program.title}`;
+    }
+    return t.category_label || 'Instruksi Kahim';
+};
 
 /* filter tugas */
 const taskFilter = ref('all');
@@ -320,10 +327,13 @@ onUnmounted(() => {
                             <div class="min-w-0 flex-1">
                                 <div class="ag-item-meta">
                                     <span class="ag-chip-tag">
-                                        {{ t.work_program?.title || t.category_label || 'Instruksi Kahim' }}
+                                        {{ taskSourceLabel(t) }}
+                                    </span>
+                                    <span v-if="t.assigner?.name" class="ag-deadline">
+                                        Dari: <b>{{ t.assigner.name }}</b>
                                     </span>
                                     <span v-if="t.deadline" class="ag-deadline">
-                                        Deadline: {{ $formatTanggal(t.deadline) }}
+                                        • Deadline: {{ $formatTanggal(t.deadline) }}
                                     </span>
                                 </div>
                                 <h3 :class="{ 'is-done': t.status === 'done' }">
@@ -417,9 +427,9 @@ onUnmounted(() => {
                                     </div>
                                     <span
                                         class="ag-badge"
-                                        :class="c.status === 'paid' ? 'is-ok' : 'is-warn'"
+                                        :class="c.status === 'lunas' ? 'is-ok' : 'is-warn'"
                                     >
-                                        {{ c.status === 'paid' ? 'Lunas' : 'Belum lunas' }}
+                                        {{ c.status === 'lunas' ? 'Lunas' : 'Belum lunas' }}
                                     </span>
                                 </div>
                             </div>

@@ -17,12 +17,12 @@ class DashboardController extends Controller
         $totalMeetings = Meeting::count();
         $totalDocuments = Document::count();
 
-        $income = Finance::where('type', 'income')->sum('amount');
-        $expense = Finance::where('type', 'expense')->sum('amount');
+        $income = Finance::where('type', 'pemasukan')->sum('amount');
+        $expense = Finance::where('type', 'pengeluaran')->sum('amount');
         $saldoKas = $income - $expense;
 
-        $unpaidDuesCount = CashDue::where('status', 'unpaid')->count();
-        $paidDuesCount = CashDue::where('status', 'paid')->count();
+        $unpaidDuesCount = CashDue::where('status', 'belum_lunas')->count();
+        $paidDuesCount = CashDue::where('status', 'lunas')->count();
 
         $recentMeetings = Meeting::withCount('attendances')
             ->select('id', 'title', 'meeting_date', 'location')
@@ -31,7 +31,8 @@ class DashboardController extends Controller
             ->get();
 
         $recentFinances = Finance::select('id', 'type', 'category', 'amount', 'description', 'transaction_date')
-            ->latest('transaction_date')
+            ->orderByDesc('transaction_date')
+            ->orderByDesc('id')
             ->take(4)
             ->get();
 

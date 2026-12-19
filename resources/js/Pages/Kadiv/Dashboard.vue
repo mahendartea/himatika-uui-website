@@ -20,6 +20,13 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    personalStats: {
+        type: Object,
+        default: () => ({
+            cash: { unpaid_count: 0, unpaid_total: 0, paid_count: 0, recent: [] },
+            meetings: { total: 0, hadir: 0, rate: 0, recent: [], upcoming: [] },
+        }),
+    },
     cmsStats: {
         type: Object,
         default: null,
@@ -60,6 +67,22 @@ const fmtDate = (value) => {
         ? String(value)
         : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 };
+
+const fmtRupiah = (val) =>
+    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(val) || 0);
+
+const monthNames = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const fmtMonth = (m, y) => `${monthNames[Number(m)] || m} ${y || ''}`;
+
+const isPaidStatus = (st) => ['paid', 'lunas'].includes(String(st || '').toLowerCase());
+
+const attendBadge = (st) => {
+    const val = String(st || '').toLowerCase();
+    if (val === 'hadir') return { label: 'Hadir', cls: 'bg-emerald-100 text-emerald-800' };
+    if (val === 'izin' || val === 'sakit') return { label: val.toUpperCase(), cls: 'bg-amber-100 text-amber-800' };
+    return { label: val ? val.toUpperCase() : 'ALPHA', cls: 'bg-rose-100 text-rose-800' };
+};
+
 const user = computed(() => page.props?.auth?.user ?? null);
 
 const updatingTaskId = ref(null);
@@ -116,8 +139,9 @@ const approvedCount = computed(() => props.programs.filter((p) => p.status === '
 const pendingCount = computed(() => props.programs.filter((p) => p.status === 'pending').length);
 
 const statusMeta = {
+    draft: { label: 'Draft', cls: 'is-pending' },
     approved: { label: 'Disetujui', cls: 'is-approved' },
-    completed: { label: 'Selesai', cls: 'is-approved' },
+    completed: { label: 'Selesai', cls: 'is-completed' },
     pending: { label: 'Menunggu', cls: 'is-pending' },
     revision: { label: 'Revisi', cls: 'is-revision' },
     rejected: { label: 'Ditolak', cls: 'is-rejected' },
@@ -385,7 +409,7 @@ onUnmounted(() => {
                     <article v-for="t in incomingTasks" :key="t.id" class="kd-item flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                         <div class="min-w-0">
                             <span class="inline-block rounded-full bg-[#f9e8ef] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#790d35]">
-                                {{ t.category_label || 'Instruksi Kahim' }}
+                                {{ t.category_label || (t.work_program ? `Proker: ${t.work_program.title}` : 'Instruksi Kahim') }}
                             </span>
                             <h3 class="mt-1">{{ t.task_name }}</h3>
                             <p class="kd-meta !mb-0">
@@ -415,11 +439,88 @@ onUnmounted(() => {
                 </div>
             </section>
 
-            <!-- Daftar proker dan anggota -->
+            <!-- Ringkasan Pribadi Kadiv: Tagihan Kas & Kehadiran Rapat -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 kd-in" style="--i: 6">
+                <section class="kd-card">
+                    <div class="kd-card-head flex items-center justify-between gap-2">
+                        <h2>Tagihan Uang Kas Saya</h2>
+                        <span
+                            class="rounded-full px-3 py-1 text-xs font-extrabold"
+                            :class="personalStats.cash.unpaid_count > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'"
+                        >
+                            {{
+                                personalStats.cash.unpaid_count > 0
+                                    ? `${personalStats.cash.unpaid_count} Bulan Belum Lunas (${fmtRupiah(personalStats.cash.unpaid_total)})`
+                                    : 'Iuran Kas Lunas'
+                            }}
+                        </span>
+                    </div>
+
+                    <div v-if="personalStats.cash.recent?.length" class="space-y-2.5">
+                        <div
+                            v-for="due in personalStats.cash.recent"
+                            :key="due.id"
+                            class="flex items-center justify-between rounded-xl border border-[#efdae4] bg-[#fdf3f7] px-4 py-3"
+                        >
+                            <div>
+                                <p class="text-sm font-bold text-[#321321]">{{ fmtMonth(due.month, due.year) }}</p>
+                                <p class="text-xs text-[#7d6272]">{{ fmtRupiah(due.amount) }}</p>
+                            </div>
+                            <span
+                                class="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase"
+                                :class="isPaidStatus(due.status) ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+                            >
+                                {{ isPaidStatus(due.status) ? 'Lunas' : 'Belum Bayar' }}
+                            </span>
+                        </div>
+                    </div>
+                    <p v-else class="kd-empty">Belum ada data tagihan kas pengurus untuk akun Anda.</p>
+                </section>
+
+                <section class="kd-card">
+                    <div class="kd-card-head flex items-center justify-between gap-2">
+                        <h2>Kehadiran Rapat Saya</h2>
+                        <span class="rounded-full bg-[#f9e8ef] px-3 py-1 text-xs font-extrabold text-[#790d35]">
+                            Hadir {{ personalStats.meetings.hadir }}/{{ personalStats.meetings.total }} ({{ personalStats.meetings.rate }}%)
+                        </span>
+                    </div>
+
+                    <div v-if="personalStats.meetings.upcoming?.length" class="mb-3 rounded-xl border border-[#e3bfd0] bg-[#fdf3f7] p-3">
+                        <p class="text-[11px] font-extrabold tracking-wider text-[#790d35] uppercase">Jadwal Rapat Terdekat</p>
+                        <ul class="mt-1.5 space-y-1">
+                            <li v-for="up in personalStats.meetings.upcoming" :key="up.id" class="text-xs text-[#321321]">
+                                • <b>{{ up.title }}</b> — {{ fmtDate(up.meeting_date) }} ({{ up.location || 'Sekretariat' }})
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div v-if="personalStats.meetings.recent?.length" class="space-y-2.5">
+                        <div
+                            v-for="att in personalStats.meetings.recent"
+                            :key="att.id"
+                            class="flex items-center justify-between gap-3 rounded-xl border border-[#efdae4] bg-[#fdf3f7] px-4 py-3"
+                        >
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-bold text-[#321321]">{{ att.meeting?.title || 'Rapat Himpunan' }}</p>
+                                <p class="text-xs text-[#7d6272]">{{ fmtDate(att.meeting?.meeting_date) }}</p>
+                            </div>
+                            <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold" :class="attendBadge(att.status).cls">
+                                {{ attendBadge(att.status).label }}
+                            </span>
+                        </div>
+                    </div>
+                    <p v-else class="kd-empty">Belum ada riwayat absensi rapat tercatat.</p>
+                </section>
+            </div>
+
+            <!-- Daftar proker dan monitoring anggota divisi -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <section class="kd-card lg:col-span-2 kd-in" style="--i: 6">
-                    <div class="kd-card-head">
+                <section class="kd-card lg:col-span-2 kd-in" style="--i: 7">
+                    <div class="kd-card-head flex items-center justify-between gap-2">
                         <h2>Daftar Program Kerja Divisi</h2>
+                        <Link :href="programsUrl" class="text-xs font-extrabold text-[#790d35] hover:underline">
+                            Kelola &amp; Selesaikan Proker →
+                        </Link>
                     </div>
 
                     <div class="space-y-3">
@@ -444,18 +545,34 @@ onUnmounted(() => {
                     </div>
                 </section>
 
-                <section class="kd-card kd-in" style="--i: 7">
+                <section class="kd-card kd-in" style="--i: 8">
                     <div class="kd-card-head">
-                        <h2>Anggota Divisi</h2>
+                        <h2>Monitoring Anggota Divisi</h2>
                     </div>
 
                     <div class="space-y-3">
                         <article v-for="m in members" :key="m.id" class="kd-member">
                             <span class="kd-avatar" aria-hidden="true">{{ initial(m.name) }}</span>
                             <div class="min-w-0 flex-1">
-                                <h3>{{ m.name }}</h3>
+                                <div class="flex items-center justify-between gap-2">
+                                    <h3>{{ m.name }}</h3>
+                                    <span
+                                        class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+                                        :class="
+                                            m.activity_score >= 80
+                                                ? 'bg-emerald-100 text-emerald-800'
+                                                : m.activity_score >= 50
+                                                  ? 'bg-amber-100 text-amber-800'
+                                                  : 'bg-rose-100 text-rose-800'
+                                        "
+                                    >
+                                        {{ m.activity_score }}%
+                                    </span>
+                                </div>
                                 <p>{{ m.nim }} • <b>{{ m.jabatan_detail || m.role }}</b></p>
-                                <p class="kd-member-task">Tugas: {{ m.done_tasks ?? 0 }}/{{ m.total_tasks ?? 0 }} selesai</p>
+                                <p class="kd-member-task">
+                                    Tugas: {{ m.done_tasks ?? 0 }}/{{ m.total_tasks ?? 0 }} • Rapat: {{ m.hadir_meetings ?? 0 }}/{{ m.total_meetings ?? 0 }}
+                                </p>
                             </div>
                         </article>
 
@@ -766,6 +883,7 @@ onUnmounted(() => {
 }
 
 .kd-status.is-approved { color: #065f46; background: #d1fae5; }
+.kd-status.is-completed { color: #1e40af; background: #dbeafe; }
 .kd-status.is-pending { color: #92400e; background: #fef3c7; }
 .kd-status.is-revision { color: #9a3412; background: #ffedd5; }
 .kd-status.is-rejected { color: #9f1239; background: #ffe4e6; }

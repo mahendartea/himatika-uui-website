@@ -20,10 +20,15 @@ class DashboardController extends Controller
             ->count();
 
         $pendingProker = WorkProgram::where('status', 'pending')->count();
-        $approvedProker = WorkProgram::where('status', 'approved')->count();$avgProgress = (int) round(WorkProgram::where('status', 'approved')->avg('progress') ?? 0);
+        $approvedProker = WorkProgram::whereIn('status', ['approved', 'completed'])->count();
+        $completedProker = WorkProgram::where('status', 'completed')->count();
+        $avgProgress = (int) round(
+            WorkProgram::whereIn('status', ['approved', 'completed'])->avg('progress') ?? 0
+        );
 
-        $income = Finance::where('type', 'income')->sum('amount');
-        $expense = Finance::where('type', 'expense')->sum('amount');$saldoKas = $income -$expense;
+        $income = Finance::where('type', 'pemasukan')->sum('amount');
+        $expense = Finance::where('type', 'pengeluaran')->sum('amount');
+        $saldoKas = $income - $expense;
 
         $recentPendingPrograms = WorkProgram::with('division:id,name')
             ->where('status', 'pending')
@@ -40,7 +45,8 @@ class DashboardController extends Controller
 
         $divisionsSummary = Division::withCount([
             'workPrograms as total_proker',
-            'workPrograms as approved_proker' => fn ($q) =>$q->where('status', 'approved'),
+            'workPrograms as approved_proker' => fn ($q) => $q->whereIn('status', ['approved', 'completed']),
+            'workPrograms as completed_proker' => fn ($q) => $q->where('status', 'completed'),
         ])->get(['id', 'name']);
 
         return Inertia::render('Kahim/Dashboard', [
@@ -48,6 +54,7 @@ class DashboardController extends Controller
                 'total_pengurus' => $totalPengurus,
                 'pending_proker' => $pendingProker,
                 'approved_proker' => $approvedProker,
+                'completed_proker' => $completedProker,
                 'avg_progress' => $avgProgress,
                 'saldo_kas' => $saldoKas,
             ],

@@ -16,7 +16,10 @@ class FinanceController extends Controller
     public function index(): Response
     {
         return Inertia::render('Bendahara/Finances/Index', [
-            'finances' => Finance::with('recorder:id,name')->latest('transaction_date')->get(),
+            'finances' => Finance::with('recorder:id,name')
+                ->orderByDesc('transaction_date')
+                ->orderByDesc('id')
+                ->get(),
         ]);
     }
 

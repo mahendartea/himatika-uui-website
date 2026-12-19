@@ -139,18 +139,18 @@ const panelLink =
                             <div class="min-w-0">
                                 <span
                                     class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
-                                    :class="f.type === 'income' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'"
+                                    :class="f.type === 'pemasukan' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'"
                                 >
-                                    {{ f.type === 'income' ? 'Masuk' : 'Keluar' }}
+                                    {{ f.type === 'pemasukan' ? 'Masuk' : 'Keluar' }}
                                 </span>
                                 <p class="mt-1.5 truncate text-sm font-bold text-[#321321]">{{ f.description }}</p>
                                 <p class="text-xs text-[#a88b9b]">{{ $formatTanggal(f.transaction_date) }}</p>
                             </div>
                             <p
                                 class="whitespace-nowrap text-sm font-extrabold tabular-nums"
-                                :class="f.type === 'income' ? 'text-emerald-600' : 'text-rose-600'"
+                                :class="f.type === 'pemasukan' ? 'text-emerald-600' : 'text-rose-600'"
                             >
-                                {{ f.type === 'income' ? '+' : '-' }} {{ $formatRupiah(f.amount) }}
+                                {{ f.type === 'pemasukan' ? '+' : '-' }} {{ $formatRupiah(f.amount) }}
                             </p>
                         </div>
 
