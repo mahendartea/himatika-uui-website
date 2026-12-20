@@ -34,32 +34,17 @@ createInertiaApp({
 
 if (import.meta.env.PROD) {
     document.addEventListener('contextmenu', (e) => e.preventDefault());
+
     document.addEventListener('keydown', (e) => {
+        const key = e.key.toUpperCase();
+        const isCtrlOrMeta = e.ctrlKey || e.metaKey;
+
         if (
             e.key === 'F12' ||
-            (e.ctrlKey && e.shiftKey && ['I', 'J', 'C', 'K'].includes(e.key.toUpperCase())) ||
-            (e.ctrlKey && ['U', 'S'].includes(e.key.toUpperCase()))
+            (isCtrlOrMeta && e.shiftKey && ['I', 'J', 'C', 'K'].includes(key)) ||
+            (isCtrlOrMeta && ['U', 'S'].includes(key))
         ) {
             e.preventDefault();
         }
     });
-
-    const blockScreen = () => {
-        document.body.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#020617;color:#f8fafc;font-family:sans-serif;text-align:center;padding:20px;">
-                <div>
-                    <h1 style="font-size:24px;font-weight:bold;margin-bottom:8px;">Akses Inspeksi Dibatasi</h1>
-                    <p style="color:#94a3b8;font-size:14px;">Tutup Developer Tools dan muat ulang halaman untuk melanjutkan.</p>
-                </div>
-            </div>
-        `;
-    };
-
-    setInterval(() => {
-        const widthDiff = window.outerWidth - window.innerWidth > 160;
-        const heightDiff = window.outerHeight - window.innerHeight > 160;
-        if (widthDiff || heightDiff) {
-            blockScreen();
-        }
-    }, 1000);
 }
